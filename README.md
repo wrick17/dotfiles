@@ -73,7 +73,6 @@ After that first run, pulls re-apply the setup by themselves. The tracked `post-
 Some cases still need a manual `ai/apply`:
 
 - A fresh clone. Git never runs hooks from a fresh clone, so run the first `ai/apply --account ...` yourself. Recreate the source checkouts under `ai/skills/third-party/.sources` first (see below), because the `archify` skill links into one.
-- A pull through `jj`. It does not run git hooks. If that pull moved the Ponytail pin, also run `ai/skills/sync-ponytail`.
 - Any other pull that skips the hooks, such as a `git pull --rebase` whose local commits were all dropped as already upstream. Run `ai/apply`.
 
 #### Agent Memory

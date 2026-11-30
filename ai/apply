@@ -325,7 +325,7 @@ def main():
                 print("Error: Ponytail sync failed; fix the error above, then run ai/skills/sync-ponytail", file=sys.stderr)
                 synced = False
     else:
-        print("Ponytail: not checked; after a pull outside git (such as jj) that moves the pin, run ai/skills/sync-ponytail")
+        print("Ponytail: not checked; after a pull that skipped git hooks and moved the pin, run ai/skills/sync-ponytail")
 
     print(f"Applied {len(accounts) - len(failed)} of {len(accounts)} Claude accounts" + ("; failed: " + ", ".join(failed) if failed else ""))
     return 1 if failed or not synced or agent_memory is False else 0
