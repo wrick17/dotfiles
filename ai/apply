@@ -25,8 +25,14 @@ AI = Path(__file__).resolve().parent
 ACCOUNTS = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "dotfiles/ai-accounts"
 MANIFEST = "ai/skills/third-party/sources.json"
 FIRST_RUN = "ai/apply --account CONFIG_DIR PROFILE DEFAULT_MODEL [--account ...]"
-# Agent Memory features this setup turns on. inject.enabled stays as the owner set it.
-AGENT_MEMORY_FLAGS = {"facts": {"inject": True, "synthesis": True}, "loop_guard": {"enabled": True}}
+# Agent Memory features this setup turns on; each table merges into the config, keeping its other keys.
+AGENT_MEMORY_FLAGS = {
+    "inject": {"enabled": True},
+    "facts": {"inject": True, "synthesis": True, "block": "deny"},
+    "loop_guard": {"enabled": True},
+    "corrections": {"enabled": True},
+    "tool_context": {"enabled": True},
+}
 BEGIN = "# BEGIN agent-memory hooks (managed by dotfiles ai/apply; edits here are replaced)\n"
 END = "# END agent-memory hooks\n"
 # A TOML table header: quoted key parts may hold any character; a trailing comment is allowed.
@@ -262,7 +268,7 @@ def setup_agent_memory():
     if not config.exists():
         run_install(node, cli)  # creates the private config the flags merge into
     if enable_agent_memory(config):
-        print(f"Agent Memory: enabled facts.inject, facts.synthesis and loop_guard in {config}")
+        print(f"Agent Memory: turned on the AGENT_MEMORY_FLAGS settings in {config}")
     # A second install after the merge, so its hook set and timeouts reflect the flags.
     claude, codex, plist = run_install(node, cli)
     print(f"Agent Memory: installed client from {source} with {node}")
