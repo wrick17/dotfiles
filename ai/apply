@@ -337,5 +337,16 @@ def main():
     return 1 if failed or not synced or agent_memory is False else 0
 
 
+def newer_python():
+    """A Python 3.11+ to re-run under: git hooks and GUI apps may put the system Python 3.9 first on PATH."""
+    for path in ["/opt/homebrew/bin/python3", "/usr/local/bin/python3", *(shutil.which(f"python3.{minor}") for minor in range(20, 10, -1))]:
+        if path and os.access(path, os.X_OK) and subprocess.run([path, "-c", "import sys; sys.exit(sys.version_info < (3, 11))"]).returncode == 0:
+            return path
+    return None
+
+
 if __name__ == "__main__":
+    # Codex hooks need tomllib (3.11+); without a newer Python, write_codex_hooks keeps its warning.
+    if sys.version_info < (3, 11) and (python := newer_python()):
+        os.execv(python, [python, __file__, *sys.argv[1:]])
     sys.exit(main())
