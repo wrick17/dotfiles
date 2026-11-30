@@ -207,12 +207,13 @@ class ProvisionTest(unittest.TestCase):
                 self.assertEqual(mine, ["/usr/bin/env CLAUDE_CONFIG_DIR=" + str(config) + " " + current] * len(installed))
                 module.provision(config, "personal", "opus", agent_memory=("/abs/node", installed))  # back to the old form for the checks below
 
-                (root / "agent.json").write_text(json.dumps({"server": "s", "token_file": "t", "facts": {"timeout_ms": 2000}, "inject": {"enabled": False}}))
+                (root / "agent.json").write_text(json.dumps({"server": "s", "token_file": "t", "facts": {"timeout_ms": 2000}, "inject": {"enabled": False, "max_tokens": 800}}))
                 (root / "agent.json").chmod(0o600)
                 self.assertTrue(apply.enable_agent_memory(root / "agent.json"))
                 self.assertFalse(apply.enable_agent_memory(root / "agent.json"))
-                self.assertEqual(json.loads((root / "agent.json").read_text()), {"server": "s", "token_file": "t", "inject": {"enabled": False},
-                                 "facts": {"timeout_ms": 2000, "inject": True, "synthesis": True}, "loop_guard": {"enabled": True}})
+                self.assertEqual(json.loads((root / "agent.json").read_text()), {"server": "s", "token_file": "t", "inject": {"enabled": True, "max_tokens": 800},
+                                 "facts": {"timeout_ms": 2000, "inject": True, "synthesis": True, "block": "deny"}, "loop_guard": {"enabled": True},
+                                 "corrections": {"enabled": True}, "tool_context": {"enabled": True}})
                 self.assertEqual((root / "agent.json").stat().st_mode & 0o777, 0o600)
                 (root / "agent.json").chmod(0o644)  # flags already on: the mode is still made private
                 self.assertFalse(apply.enable_agent_memory(root / "agent.json"))

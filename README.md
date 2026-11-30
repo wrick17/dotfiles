@@ -81,7 +81,7 @@ Each run installs the Agent Memory client from its checkout, `~/Projects/persona
 
 The step does the following:
 
-- Turns on `facts.inject`, `facts.synthesis` and `loop_guard.enabled` in `~/.agent-memory/config.json`. It keeps every other key and the file's `0600` mode. It does not change `inject.enabled`.
+- Turns on `inject.enabled`, `facts.inject`, `facts.synthesis`, `loop_guard.enabled`, `corrections.enabled` and `tool_context.enabled`, and sets `facts.block` to `deny`, in `~/.agent-memory/config.json`. It keeps every other key, such as `inject.max_tokens`, and the file's `0600` mode. These settings need an Agent Memory client that includes wrick17/agent-memory#176 to #179; an older client ignores them.
 - Runs the checkout's `local/agent-memory.mjs install` with an absolute Node path.
 - Registers the hooks that `install` prints in every saved Claude account, and for Codex in a managed block in `~/.codex/config.toml`. Each command starts with the absolute Node path, so hooks also run from apps such as T3 Code that have no fnm on `PATH`. Reruns replace older agent-memory entries, including hand-written ones, and leave other hooks alone. Codex also loads `hooks.json`, so it prints a startup warning about hooks defined in two places. After the block changes, restart Codex and approve the changed hooks in `/hooks`.
 - On macOS, loads the daily batch job with `launchctl bootstrap` unless it is already loaded. To load a changed plist, run `launchctl bootout gui/$(id -u)/com.agent-memory.batch`, then run `ai/apply` again.
