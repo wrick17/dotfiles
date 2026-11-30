@@ -290,7 +290,8 @@ class ProvisionTest(unittest.TestCase):
             bin = str(home / ".agent-memory/bin/agent-memory")
             hooks = json.loads(settings)["hooks"]
             events = {e for e, gs in hooks.items() for g in gs for h in g["hooks"] if bin + " hook claude-code" in h["command"]}
-            self.assertEqual(events, {"Stop", "SessionEnd", "SessionStart", "PreCompact", "PostToolUse", "PostToolUseFailure"})
+            # UserPromptSubmit and PreToolUse come from the flags ai/apply turns on (prompt recall, corrections, fact checks, tool context).
+            self.assertEqual(events, {"Stop", "SessionEnd", "SessionStart", "PreCompact", "PostToolUse", "PostToolUseFailure", "UserPromptSubmit", "PreToolUse"})
             start = [h for g in hooks["SessionStart"] for h in g["hooks"] if "agent-memory" in h["command"]]
             self.assertEqual(start[0]["timeout"], 3)
             # Every command runs through the client's stable bin/node link, never with a second Node in front.
@@ -298,8 +299,8 @@ class ProvisionTest(unittest.TestCase):
             commands = {h["command"] for gs in hooks.values() for g in gs for h in g["hooks"] if "agent-memory" in h["command"]}
             self.assertEqual(commands, {"/usr/bin/env CLAUDE_CONFIG_DIR=" + str(account) + " " + node + " " + bin + " hook claude-code"})
             if sys.version_info >= (3, 11):
-                self.assertEqual(codex.count('command = "' + node + " " + bin + ' hook codex"'), 5)  # Stop, SessionEnd, SessionStart, PreCompact, PostToolUse
-                self.assertEqual(codex.count(" hook codex"), 5)
+                self.assertEqual(codex.count('command = "' + node + " " + bin + ' hook codex"'), 7)  # Stop, SessionEnd, SessionStart, PreCompact, PostToolUse, UserPromptSubmit, PreToolUse
+                self.assertEqual(codex.count(" hook codex"), 7)
             else:
                 self.assertFalse(codex)  # no tomllib: the Codex step is skipped, the rest still applies
 
