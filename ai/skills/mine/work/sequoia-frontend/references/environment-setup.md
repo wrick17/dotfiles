@@ -1,6 +1,6 @@
 # Frontend environment setup and operation
 
-Use the live machine, current repositories, and installed Aggregator help as authority. Review [Aggregator v7 setup](https://github.com/Sequoia-Engineering/kernel-aggregator-frontend/blob/v7.1.0/README.md) when installing or initializing a workspace.
+Use the live machine, current repositories, and installed Aggregator help as authority. Review the installed package's `README.md` and the [latest Aggregator release](https://github.com/Sequoia-Engineering/kernel-aggregator-frontend/releases/latest) when installing or initializing a workspace.
 
 ## Choose the operating mode
 
@@ -14,7 +14,7 @@ Discover the OS and architecture, sibling workspace root, fresh/setup/repair/sta
 
 Use `box` by default. Keep an explicit requested environment or saved `.boxrc` environment; use `integration` only when neither exists. Follow [the Box lifecycle](workspace-tooling.md#stay-in-build-rebuild-to-test).
 
-Workspace commands run in the parent containing child projects, without a parent `package.json`. Aggregator v7 rejects project commands from inside an MFE. Help, version, and upgrade can run from any directory. Check current platform support; macOS is verified, while real Linux and Windows integration validation remains limited in the v7.1.0 documentation.
+Workspace commands run in the parent containing child projects, without a parent `package.json`. Aggregator rejects project commands from a folder that has its own `package.json`. Help, version, and upgrade can run from any directory. Check current platform support: macOS is verified, real Linux and Windows integration testing is still pending, and named `https://*.test` workspaces are macOS only.
 
 Before touching an existing checkout, inspect its remote, branch, and status. Preserve dirty work, local links, and running servers. Do not replace existing checkouts as a setup shortcut.
 
@@ -36,13 +36,13 @@ agg -v
 box -h
 ```
 
-Use a writable user-owned npm prefix, without `sudo`. Prefer an existing MCP-capable installation. MCP needs 7.1.0 or later; use the normal `agg upgrade` path when an upgrade is needed and in scope. Writable npm global installations receive deferred stable patch/minor updates after all managed runs stop; links and project-local installs do not.
+Use a writable user-owned npm prefix, without `sudo`. Always use the latest Aggregator release; run `agg upgrade` when the installed version is behind and an upgrade is in scope. Writable npm global installations receive stable patch/minor updates in the background, and running sessions pick them up on their next restart; links and project-local installs do not.
 
 Immediately follow [Box MCP setup](agent-tooling.md#box-mcp) to register `box` in all detected installed harnesses. Do this when Aggregator was already present too. Read back each registration and verify accessible connections without changing a live session.
 
 ## 3. Initialize a fresh workspace
 
-Prefer `agg init` over manual fleet cloning. Use a new empty target directory:
+Prefer `agg init` over manual fleet cloning for a full local fleet. For a task that edits only a few apps, the user can instead run bare `box` in a new empty folder: Box asks its setup questions in the terminal, prepares Adminshell locally, and serves the rest through [Remote mode](workspace-tooling.md#remote-mode-and-named-workspaces). For a full fleet, use a new empty target directory:
 
 ```bash
 mkdir apps
@@ -58,7 +58,7 @@ For an agent setup with the confirmed core fleet and no editor launch:
 agg init --yes --no-open
 ```
 
-Use `--optional pl,analytics` or `--all` only when those optional repositories are in scope. Use `--no-install` to defer dependency installation, or `--no-memorable-names` for full GitHub repo folder names. Verify available flags with `agg -h` before execution.
+Use `--optional pl,analytics` or `--all` only when those optional repositories are in scope. Use `--remote-mode` to prepare only Adminshell with other MFEs served from deployed builds, adding `--local <repos>` for apps the task edits and `--source-workspace <path>` to seed clones from an existing workspace. Use `--no-install` to defer dependency installation, or `--no-memorable-names` for full GitHub repo folder names. Verify available flags with `agg -h` before execution.
 
 Core repositories clone on `dev`; optional PeopleLoop uses `Sequoia-US/pl-ui` on `main`, and Analytics uses `dev`. Memorable names include `s1` for UWP. Sessions use the actual folders on disk, so existing `uwp` checkouts need no rename.
 
@@ -87,18 +87,20 @@ Follow [workspace-tooling.md](workspace-tooling.md) to reuse an existing session
 box
 ```
 
-Use `box --env stage` only when `stage` is requested; an explicit override wins over saved settings. Missing `.boxrc` is recreated by Box with all MFEs in build mode, none ignored, and Storybook off. Preserve existing selections and user work. `agg start` is deprecated and runs the full selected fleet in dev mode; use it only on explicit request.
+Use `box --env stage` only when `stage` is requested; an explicit override wins over saved settings. Missing `.boxrc` is recreated by Box with no active selections: all local MFEs build, none are ignored, and Storybook is off. Preserve existing selections and user work. `agg start` is retired and exits with an error; always use `box`.
 
-Wait for required MFEs to finish compiling and serving. The dashboard URL is separate from the application URL. Discover the application's proxy/host URL from current configuration or runner output and verify the composed application with the harness's preferred browser. Check initial load, direct refresh, console, failed network requests, and an owned route.
+Wait for required MFEs to finish compiling and serving. The dashboard URL is separate from the application URL. Read the application URL from `box_status` or the Box terminal header: a named workspace advertises `https://app.<workspace>.<env>.test`, otherwise the app is on `http://localhost:8000`. Named URLs need the Box browser extension and the trusted Box CA; if either is missing, report the user action or turn off workspace aliases with the user's agreement. Verify the composed application with the harness's preferred browser. Check initial load, direct refresh, console, failed network requests, and an owned route.
 
 ## 6. Troubleshoot from evidence
 
 - **Wrong working directory:** use the sibling parent without its own `package.json` for workspace commands.
 - **Missing MCP:** check version and `box mcp` support, then persist `box` in every installed harness. Report required client reloads; do not confuse saved config with a connected tool.
 - **MCP discovery failure:** inspect session status and lock ownership. Older sessions or `--no-dashboard` sessions require an authorized relaunch with the current dashboard enabled. Remove an exact stale lock only after confirming its owner and managed processes stopped.
-- **Another Box workspace is running:** reuse it only if it is the intended target; obtain agreement before replacing the user's session.
+- **Another Box workspace is running:** reuse it only if it is the intended target. Ordinary sessions share one machine lock, so obtain agreement before replacing the user's session; a named workspace can run beside it instead.
+- **Named URL does not load:** check `boxCa.state` and the extension in `box_status` and the Box logs. A cancelled CA prompt needs a Box restart and the user's approval. An older MFE or extension falls back to localhost; use the URL Box advertises.
+- **Setup looks stuck:** check `setupRequired`, `configuring`, and `settingsError` in `box_status`, then finish setup through the dashboard or `box_settings`.
 - **Port conflict:** identify the owning process and whether it is the desired existing stack. Preserve unrelated listeners.
 - **Missing remote or blank page:** inspect task readiness, bounded logs, browser/network output, inclusion, and the owning federation configuration.
 - **Stale static output:** use Rebuild for the affected task when an external input changed; ordinary restarts reuse valid caches.
 
-If the user supplies a setup script, inspect its target folders, Git changes, installs, profile edits, credential handling, TLS settings, and startup command before execution. Prefer the v7 setup flow when the script would replace existing work or apply obsolete defaults.
+If the user supplies a setup script, inspect its target folders, Git changes, installs, profile edits, credential handling, TLS settings, and startup command before execution. Prefer the current Aggregator setup flow when the script would replace existing work or apply obsolete defaults.

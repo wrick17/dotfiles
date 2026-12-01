@@ -13,7 +13,7 @@ For composed UI work:
 
 - Use the current harness's preferred browser integration. Use the user's browser when explicitly requested and preserve their tabs.
 - Follow [the Box readiness gate](workspace-tooling.md#stay-in-build-rebuild-to-test) before navigating.
-- On the Box host `*.sequoia.staging.test`, `?FF_*=true|false` URL and cookie flag overrides are ignored; Adminshell allows them only on `sequoia-development.com`, `peopleloop-development.com`, and `localhost`. To test legacy navigation there, pin `window.__SEQUOIA_NAV_MODE__ = 'legacy'` with an init script that runs before boot.
+- Open the app URL that Box advertises. On a named-workspace host such as `https://app.<workspace>.<env>.test`, `?FF_*=true|false` URL and cookie flag overrides are ignored; Adminshell allows them only on `sequoia-development.com`, `peopleloop-development.com`, and `localhost`. To test legacy navigation there, pin `window.__SEQUOIA_NAV_MODE__ = 'legacy'` with an init script that runs before boot.
 - Verify the real composed route, direct refresh, navigation, visible states, responsive layout, keyboard path, console, and relevant network requests.
 - When a visual source exists, compare the rendered page with it at the intended viewport. Check computed styles when token or layout fidelity is in question.
 - Do not substitute a standalone mock page for composed verification.

@@ -19,11 +19,11 @@ Read all applicable layers before changing files. Reconcile compatible instructi
 
 ## Box development lifecycle
 
-Use Aggregator v7 and `box` by default.
+Use the latest Aggregator release and `box` by default. Keep MFEs in build mode and rebuild once before testing; use dev mode only during an active edit-and-verify loop. For tasks that edit only a few apps, Remote mode and named workspaces keep the rest of the fleet on deployed builds.
 
-Read [workspace-tooling.md](references/workspace-tooling.md) before starting or changing a session or any task's mode, including during feature work. Prefer the Box MCP tools from Aggregator 7.1.0 or later. Discover the session with `box_status`, reuse the intended workspace, and preserve unrelated tasks and existing user work. The Adminshell proxy follows its MFE; Storybook has its own mode.
+Read [workspace-tooling.md](references/workspace-tooling.md) before starting or changing a session or any task's mode, including during feature work. Prefer the Box MCP tools. Discover the session with `box_status`, reuse the intended workspace, and preserve unrelated tasks and existing user work. The Adminshell proxy follows its MFE; Storybook has its own mode.
 
-Whenever Aggregator is present, including after installing it, ensure its stdio MCP server is registered as **`box`** in every detected installed harness's persistent configuration. Follow [agent-tooling.md](references/agent-tooling.md#box-mcp), install missing registrations, preserve other servers, and verify available connections. This setup is part of the skill; do not defer it to an optional recommendation. Use the dashboard while MCP is unavailable. `agg start` is deprecated and requires an explicit request for the full dev stack.
+Whenever Aggregator is present, including after installing it, ensure its stdio MCP server is registered as **`box`** in every detected installed harness's persistent configuration. Follow [agent-tooling.md](references/agent-tooling.md#box-mcp), install missing registrations, preserve other servers, and verify available connections. This setup is part of the skill; do not defer it to an optional recommendation. Use the dashboard while MCP is unavailable. `agg start` is retired; always use `box`.
 
 ## Choose the workflow
 
