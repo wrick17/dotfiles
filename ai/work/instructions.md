@@ -10,6 +10,11 @@
   - `sequoia-feature-workspace`: when starting, resuming, or cleaning up a new Sequoia app feature.
   - `sequoia-frontend`: for Sequoia frontend work, according to its task triggers.
 
+## Agent Memory
+
+- Pass `profile: "work"` on every Agent Memory call that has no `memory_id`, including quick lookups.
+- A recall whose `read_set` lacks `work` has not searched work memory; do not report "nothing found" from it.
+
 ## Box
 
 - Launch Box in the user's cmux terminal by running exactly `box`, without RTK, subcommands, flags, or arguments. Never launch it through the agent's internal terminal execution tools. This is an exception to the global RTK rule.
