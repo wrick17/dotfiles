@@ -151,6 +151,10 @@ class ProvisionTest(unittest.TestCase):
             rules = [h for g in json.loads((work / "settings.json").read_text())["hooks"]["SessionStart"] for h in g["hooks"]
                      if "claude-session-rules.sh" in h["command"]]
             self.assertEqual(len(rules), 1)
+            # A later edit to the rules script reaches an account that already has a copy.
+            (ai / "work/claude-session-rules.sh").write_text("#!/bin/bash\necho new\n")
+            self.assertEqual(run(), 0)
+            self.assertIn("echo new", (work / "hooks/claude-session-rules.sh").read_text())
             # An empty path means the cwd, which under a git hook is this repo, so it is refused when saved and when read.
             with self.assertRaises(SystemExit):
                 run("--account", "", "work", "opus")

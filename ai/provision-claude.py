@@ -182,7 +182,9 @@ def provision(config, profile, default_model, refresh=False, agent_memory=None):
 
     if profile == "work":
         hook = config / "hooks/claude-session-rules.sh"
-        snapshot(AI / "work/claude-session-rules.sh", hook)
+        # Rewritten on every run, unlike snapshot(), so edits to the rules reach accounts already set up.
+        write(hook, localize((AI / "work/claude-session-rules.sh").read_text()))
+        hook.chmod(0o755)
         register("SessionStart", "claude-session-rules.sh", "CLAUDE_CONFIG_DIR=" + shlex.quote(str(config)) + " bash " + shlex.quote(str(hook)), 10)
     # Runs the repo script, not a snapshot, so script edits arrive with a pull.
     temp = "bash " + shlex.quote(str(AI / "common/session-temp.sh")) + " claude"
