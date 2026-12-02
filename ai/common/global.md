@@ -83,10 +83,11 @@ Load the matching skill before the work it covers. These skills hold the full ru
 
 - Hard rule: when the `agent_notify` MCP server is connected, the main thread pings through its `notify` tool. Skipping a required ping breaks this file. Sub-agents never call it.
 - The tool is usually deferred. Load it first: in Claude Code, ToolSearch `select:mcp__agent_notify__notify`.
-- Ping only when the work cannot go on until the user acts. Before ending every turn, check whether the turn ends in one of these cases. If it does, call `notify` with that `kind` before you write the final reply. The tool requires `kind` and refuses any other value:
+- Ping only when the work cannot go on until the user acts, or for an `alert`. Before ending every turn, check whether the turn ends in one of these cases. If it does, call `notify` with that `kind` before you write the final reply. The tool requires `kind` and refuses any other value:
   - `question`: the agent is fully blocked on the user's answer and has no safe default. Interview rounds, optional check-ins, and questions with a reasonable default do not ping.
   - `action`: the user must do something to unblock the work, such as a manual step, login, credential fix, review, approval, or decision. A failure counts only when the user must act to unblock it.
-- Never ping for anything else: task completion, PRs opened, checks finished, progress, or failures the agent only reports.
+  - `alert`: the user must know something now, even though the work can go on: a security exposure, data loss or a risk of it, unexpected spending, a broken production system, or an irreversible mistake. Send it when it happens, mid-turn if needed.
+- Never ping for anything else: task completion, PRs opened, checks finished, progress, or routine failures the agent only reports.
 - `message` is one plain line saying what happened or what is needed. Leave details in the thread.
 - Pass the context fields, which show on a second line: `task`, the T3 thread title or else a short task name; `project`, the repository name (basename of `git rev-parse --show-toplevel`) or else the working folder name; `machine`, from `scutil --get ComputerName`, or `hostname -s` off macOS.
 - Always pass `thread_link`; the tool refuses a call without it. In a T3 session, read it and the thread title from `"$T3CODE_CLI_PATH" thread show --json "$T3CODE_THREAD_ID"`: `.thread.link` and `.thread.title`. Telegram replies reach the thread only through this link. Pass `none` only outside T3.
