@@ -66,6 +66,7 @@ Load the matching skill before the work it covers. These skills hold the full ru
 - `browser-work`: before opening, navigating, or inspecting any web page.
 - `writing`: mandatory for every agent and sub-agent before writing, editing, or proposing anything posted or sent for the user, such as tickets, PRs, comments, chat messages, emails, docs, and status updates. Sonnet or Opus writes that text; a GPT model writes it only when both are unavailable.
 - `visual-reports`: before summarizing multi-part work, presenting plans, architecture, or multi-part findings, or creating an HTML report or Postplan.
+- `scoped-review`: before reviewing a change, briefing a reviewer, triaging or routing review findings, or acting on PR review comments. Review findings outside the agreed scope never change the code without the user's approval.
 - `rtk`: when a command needs `rtk proxy` passthrough or the RTK hook is missing.
 
 ## Responses

@@ -20,7 +20,7 @@ Apply with the always-loaded orchestration core (`orchestration.md`), which sets
 - Choose reasoning effort per task from its difficulty and risk, capped at `xhigh` for Sol and `high` for all other models: low for mechanical work, medium for routine work, and high or, for Sol only, `xhigh` for complex, ambiguous, or high-risk work. Never use `max`.
 - Run every OpenAI GPT model, including Sol, Terra, and Luna, in fast mode. In T3 `delegate_task`, set `serviceTier` to `priority` in `target.options`; in native Codex, use the fast service tier. If fast mode is unavailable, report it instead of silently running at the default tier.
 - When an agent fails, stalls, or returns low-quality work, increase effort within its cap or reassign to another agent using the same model and role. Delegate a bounded specialist problem to Opus when needed, then return delivery to Terra. Failure does not authorize Opus to take over Terra's or Sol's work; only the usage-limit exception under Fallbacks does. Do not retry the same configuration without a changed hypothesis or new context.
-- Have a different agent from the author review consequential work. Prefer Sol to review Opus-authored code.
+- Have a different agent from the author review consequential work. Prefer Sol to review Opus-authored code. Brief reviewers and route their findings under the `scoped-review` skill.
 
 ## Fallbacks
 
