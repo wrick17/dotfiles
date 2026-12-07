@@ -1,14 +1,13 @@
 ---
 name: browser-work
-description: Rules for any browser work, including research on public pages, Postplan checks, and work in the user's own browser (Helium or Chrome). Use before opening, navigating, or inspecting any web page.
+description: Rules for any browser work, done in the user's Helium browser (or Chrome when named), including research on public pages, Postplan checks, and testing. Use before opening, navigating, or inspecting any web page.
 ---
 
 # Browser work
 
-- Use the T3 Code browser through the `t3-code` MCP `preview_*` tools by default. This includes normal research, public pages, Postplans, and any browser work that does not explicitly require the user's browser.
-- "Built-in browser" means the T3 Code browser. Do not use the cmux browser or cmux browser tools. If T3 browser tools are unavailable, report the limitation instead of switching to cmux.
-- Use the user's browser only when the user explicitly says to use it or asks to check something in it. Once selected, keep all browser work for that task in the user's browser unless the user explicitly asks to switch.
-- If the user's browser is required but unavailable, report the limitation or request the required user action. Do not silently fall back to the built-in/T3 browser or Computer Use.
+- Do all browser work in the user's Helium browser through the `browse` MCP. This includes research, public pages, Postplan checks, and testing.
+- Use Chrome only when the user names it for the task. Do not use the T3 Code browser (`preview_*` tools), the cmux browser, or Computer Use for browser work.
+- If Helium is unavailable, report the limitation or request the required user action. Do not fall back to another browser.
 
 ## The user's browser
 

@@ -13,6 +13,7 @@ Apply [orchestration.md](orchestration.md) together with the rules below. Claude
 - Preserve unrelated changes and follow the repository's conventions.
 - Verify changing or uncertain technical claims against official sources.
 - Scale the process to the task. A clear, small fix needs a small workflow.
+- Do all iOS Simulator work in the T3 Code Device panel: `device_list`, `device_open`, the `agent-device` command it returns, and `device_screenshot`. Never drive a simulator with `xcrun simctl`, `idb`, or scripts that wrap them; those stay fine for builds, installs, and logs. If T3 Code devices are unavailable, report it instead of using another route.
 
 ## Skills
 
@@ -63,7 +64,7 @@ Load the matching skill before the work it covers. These skills hold the full ru
 - `delegation`: before delegating work, spawning or messaging a sub-agent, or choosing a model for a job.
 - `agent-memory`: at the start of any non-trivial task, on resume, and before any memory write or recall.
 - `task-journal`: at the start of any non-trivial task, on resume, and before delegation, handoff, compaction, or the final response.
-- `browser-work`: before opening, navigating, or inspecting any web page.
+- `browser-work`: before opening, navigating, or inspecting any web page. All browser work uses the user's Helium browser.
 - `writing`: mandatory for every agent and sub-agent before writing, editing, or proposing anything posted or sent for the user, such as tickets, PRs, comments, chat messages, emails, docs, and status updates. Sonnet or Opus writes that text; a GPT model writes it only when both are unavailable.
 - `visual-reports`: before summarizing multi-part work, presenting plans, architecture, or multi-part findings, or creating an HTML report or Postplan.
 - `scoped-review`: before reviewing a change, briefing a reviewer, triaging or routing review findings, or acting on PR review comments. Review findings outside the agreed scope never change the code without the user's approval.
