@@ -26,7 +26,7 @@ A hill climb repeats one round: score the target, fix what the scores point at, 
    - **Plateau**: neither judge's lowest target category score has risen for 3 rounds in a row. Stop.
    - Otherwise, continue.
 5. Merge the findings. Keep findings both judges raise, and findings from one judge that come with a concrete fix. Rank them by how much they lift the lowest categories. Record disagreements.
-6. Fix: send the ranked findings to an Opus worker under the `delegation` skill. Opus applies them and runs the build-and-load checks. The scope stays inside the target; a fix never adds features. Revert any fix that drops the metric before the next round.
+6. Fix: send the ranked findings to Opus or Sol workers, routed by the coding split in the `delegation` skill. Each worker applies its findings and runs the build-and-load checks. The scope stays inside the target; a fix never adds features. Revert any fix that drops the metric before the next round.
 
 ## Judge brief
 
