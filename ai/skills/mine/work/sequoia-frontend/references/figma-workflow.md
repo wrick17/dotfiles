@@ -2,7 +2,9 @@
 
 ## Source of truth
 
-Use Figma's remote MCP server when available. Figma recommends the remote server, and its design-context workflow is link-based:
+Read Figma only through the Figma agent under the `figma` skill. Send it the link and the extraction sequence below, and name the workspace paths for screenshots and assets.
+
+Figma recommends its remote MCP server. Figma recommends the remote server, and its design-context workflow is link-based:
 
 - [Figma MCP introduction](https://developers.figma.com/docs/figma-mcp-server/)
 - [Remote server installation](https://developers.figma.com/docs/figma-mcp-server/remote-server-installation/)
@@ -20,7 +22,7 @@ The MCP server supplies structured design context; the coding agent must adapt i
 5. Download required raster/vector assets with the Figma asset tool. Preserve provided assets; do not redraw them with CSS or replace them with generic placeholders.
 6. Identify variants and nearby frames representing responsive layouts or interaction states.
 
-If a whole-file link contains multiple candidate screens, ask which frame to implement. A precise frame link allows design extraction, but never skip the confirmed implementation contract required by `SKILL.md`.
+If a whole-file link contains multiple candidate screens, the Figma agent returns them; ask the user which frame to implement. A precise frame link allows design extraction, but never skip the confirmed implementation contract required by `SKILL.md`.
 
 ## Translate, do not paste
 

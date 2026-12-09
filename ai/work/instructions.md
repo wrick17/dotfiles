@@ -7,6 +7,7 @@
   - `github-accounts`: before any Git or GitHub operation that touches a remote.
   - `sequoia-pr`: before creating, updating, or monitoring any PR. Its Sequoia PR protocol is a hard requirement.
   - `atlassian`: for anything Atlassian, such as a Jira ticket ID or URL or a Confluence page.
+  - `figma`: for anything Figma, such as a Figma file, frame, or prototype link.
   - `sequoia-feature-workspace`: when starting, resuming, or cleaning up a new Sequoia app feature.
   - `sequoia-frontend`: for Sequoia frontend work, according to its task triggers.
 
