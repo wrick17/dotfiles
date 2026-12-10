@@ -34,7 +34,7 @@ Each finding is one entry:
 
 - Class, from the table below.
 - Location: `file:line` in the diff, or the requirement it concerns.
-- Failure: the input or state, and the wrong result. Blocking findings need one; other classes give one when they have it.
+- Failure: the input or state, its source, and the wrong result. Blocking findings need a **reachable** one, as defined under the class table; other classes give one when they have it.
 - Fix: the smallest correct fix, for blocking and allowed findings only.
 
 The orchestrator keeps the reviewer's class unless the finding fails the blocking test below, then moves it and says why in the report.
@@ -46,10 +46,20 @@ The orchestrator keeps the reviewer's class unless the finding fails the blockin
 | **Blocking** | A correctness bug, regression, security hole, or data-loss risk in the changed code or something it affects, or a gap in the agreed scope. | Route it to the author under the `delegation` skill. |
 | **Drift** | A change in the diff that the agreed scope does not cover: an extra file, behaviour, refactor, or dependency. | Ask the user whether to keep it or revert it. Route a revert to the author. |
 | **Allowed** | On changed lines only: a typo, a wrong comment, or a lint or format error the repository's checks report. | Route it to the author with the blocking batch. No user approval needed. |
-| **Pre-existing** | A real bug in code the change did not touch or make worse. | Report and save it as a follow-up. Leave it out of this change. A security or data-loss bug gets an `alert` under Telegram pings in `global.md`. |
+| **Pre-existing** | A reachable bug in code the change did not touch or make worse. | Report and save it as a follow-up. Leave it out of this change. A security or data-loss bug gets an `alert` under Telegram pings in `global.md`. |
 | **Follow-up** | A refactor, redesign, new feature, extra test, or naming or style change the agreed scope does not need. | Report and save it. Do not route it. |
 
-A finding is blocking only when you can name the failure: the input or state, and the wrong result. Without one, it is a follow-up.
+A finding is blocking only when its failure is **reachable**. Name three things:
+
+- The input or state.
+- Its source: a real caller in the repository, or data crossing a trust boundary (user input, network, files, environment, a public API the repository exposes).
+- The wrong result.
+
+An input that breaks the code's contract is unreachable when nothing delivers it. Contracts include declared types, documented preconditions, and the values every caller passes. Example: `const add = (a, b) => a + b` returns `"12"` for `add("1", "2")`. That is a bug only when some caller passes strings, such as raw form values.
+
+- Reachable failure: blocking, or pre-existing in untouched code.
+- Suspected failure: read the callers and sources before classifying. Drop the finding when none delivers the input.
+- No failure, such as a design or style point: follow-up.
 
 The repository's own rules and conventions apply to changed lines. Breaking one there is blocking. Applying a rule to unchanged code is a follow-up.
 
