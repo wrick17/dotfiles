@@ -77,12 +77,12 @@ Some cases still need a manual `ai/apply`:
 
 #### Agent Memory
 
-Each run installs the Agent Memory client from its checkout, `~/Projects/personal/memory` by default. To use another path on a machine, set `AGENT_MEMORY_SOURCE` in the shell that runs `ai/apply`. When the checkout is missing, or there is no Node 24 or newer on `PATH` or in fnm, the run prints a warning and skips this step. The rest of the setup still applies.
+Each run installs or updates the Agent Memory client from the latest wrick17/agent-memory release, with no clone. It downloads over HTTPS from GitHub only and runs the installer only when the release's checksum file matches it exactly. A failed download or checksum prints an error, leaves the Claude hooks as they were and makes the run exit non-zero. The rest of the setup still applies. To install from a local checkout instead, set `AGENT_MEMORY_SOURCE` to its path in the shell that runs `ai/apply`. When that checkout is missing, or there is no Node 24 or newer on `PATH` or in fnm, the run prints a warning and skips this step.
 
 The step does the following:
 
 - Turns on `inject.enabled`, `facts.inject`, `facts.synthesis`, `loop_guard.enabled`, `corrections.enabled` and `tool_context.enabled`, and sets `facts.block` to `deny`, in `~/.agent-memory/config.json`. It keeps every other key, such as `inject.max_tokens`, and the file's `0600` mode. These settings need an Agent Memory client that includes wrick17/agent-memory#176 to #179; an older client ignores them.
-- Runs the checkout's `local/agent-memory.mjs install` with an absolute Node path.
+- Runs the verified release's `agent-memory-install.mjs install`, or `local/agent-memory.mjs install` from `AGENT_MEMORY_SOURCE`, with an absolute Node path. Both install the same files and print the same hooks, and updates keep the config, tokens and local state.
 - Registers the hooks that `install` prints in every saved Claude account, and for Codex in a managed block in `~/.codex/config.toml`. Each command starts with the absolute Node path, so hooks also run from apps such as T3 Code that have no fnm on `PATH`. Reruns replace older agent-memory entries, including hand-written ones, and leave other hooks alone. Codex also loads `hooks.json`, so it prints a startup warning about hooks defined in two places. After the block changes, restart Codex and approve the changed hooks in `/hooks`.
 - On macOS, loads the daily batch job with `launchctl bootstrap` unless it is already loaded. To load a changed plist, run `launchctl bootout gui/$(id -u)/com.agent-memory.batch`, then run `ai/apply` again.
 

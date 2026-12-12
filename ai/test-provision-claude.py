@@ -2,6 +2,7 @@
 """Check account independence and preservation using a disposable fixture."""
 
 import contextlib
+import hashlib
 import importlib.machinery
 import importlib.util
 import io
@@ -14,6 +15,7 @@ import sys
 import tempfile
 import unittest
 from unittest.mock import patch
+from urllib.response import addinfourl
 
 
 spec = importlib.util.spec_from_file_location("provision", Path(__file__).with_name("provision-claude.py"))
@@ -307,6 +309,123 @@ class ProvisionTest(unittest.TestCase):
                 self.assertEqual(codex.count(" hook codex"), 7)
             else:
                 self.assertFalse(codex)  # no tomllib: the Codex step is skipped, the rest still applies
+
+
+class AgentMemoryReleaseTest(unittest.TestCase):
+    latest = "https://github.com/wrick17/agent-memory/releases/latest/download/agent-memory-install.mjs"
+    asset = b"// installer\r\n"
+    checksum = hashlib.sha256(asset).hexdigest().encode() + b"  agent-memory-install.mjs\n"
+
+    def setUp(self):
+        stack = contextlib.ExitStack()
+        self.addCleanup(stack.close)
+        root = Path(stack.enter_context(tempfile.TemporaryDirectory())).resolve()
+        ai = root / "repo/ai"
+        for scope in ("common", "personal"):
+            (ai / "skills/third-party" / scope).mkdir(parents=True)
+            (ai / "skills/mine" / scope).mkdir(parents=True)
+        shutil.copy(Path(__file__).with_name("provision-claude.py"), ai)
+        self.account = root / "account"
+        self.config = root / ".agent-memory/config.json"
+        self.config.parent.mkdir()
+        self.codex = root / ".codex/config.toml"
+        self.codex.parent.mkdir()
+        self.tmp = root / "tmp"
+        self.tmp.mkdir()
+        stack.enter_context(patch.object(tempfile, "tempdir", str(self.tmp)))
+        stack.enter_context(patch.dict(os.environ, {"HOME": str(root)}, clear=True))
+        stack.enter_context(patch.object(apply, "AI", ai))
+        stack.enter_context(patch.object(apply, "ACCOUNTS", root / "accounts"))
+        stack.enter_context(patch("sys.argv", ["apply", "--account", str(self.account), "personal", "opus"]))
+        stack.enter_context(patch.object(apply, "find_node", return_value="/test/bin/node"))
+        stack.enter_context(patch.object(apply, "load_launchd", return_value="skipped"))
+        self.stdout = stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
+        self.stderr = stack.enter_context(contextlib.redirect_stderr(io.StringIO()))
+        # Leave urllib's redirect handling and run_install's command and output parser in the path.
+        self.fetch = stack.enter_context(patch("urllib.request.AbstractHTTPHandler.do_open"))
+        self.run = stack.enter_context(patch.object(subprocess, "run"))
+
+    def response(self, data=b"", redirect=None):
+        headers = {"location": redirect} if redirect else {}
+        response = addinfourl(io.BytesIO(data), headers, self.latest, 302 if redirect else 200)
+        response.msg = "Found" if redirect else "OK"
+        return response
+
+    def test_latest_then_explicit_checkout(self):
+        target = "https://release-assets.githubusercontent.com/download?sig=private"
+        self.fetch.side_effect = [self.response(redirect=target), self.response(self.asset), self.response(self.checksum)]
+        command = "/client/bin/agent-memory hook "
+
+        def install(args, **kwargs):
+            node, path, action = args
+            self.assertEqual((node, action), ("/test/bin/node", "install"))
+            self.assertEqual(Path(path).read_bytes(), self.asset)
+            if not self.config.exists():
+                self.config.write_text('{"server":"keep"}')
+            config = json.loads(self.config.read_text())
+            hooks = {"Stop": [{"hooks": [{"command": command + "claude-code"}]}]} if "inject" in config else {}
+            output = ("Claude Code hooks to add to settings.json:\n" + json.dumps({"hooks": hooks})
+                      + '\nCodex hooks to add to config.toml:\n[[hooks.Stop]]\n[[hooks.Stop.hooks]]\ncommand = "' + command + 'codex"\n')
+            return subprocess.CompletedProcess(args, 0, stdout=output)
+
+        self.run.side_effect = install
+        self.assertEqual(apply.main(), 0, self.stderr.getvalue())
+        requests = [call.args[1] for call in self.fetch.call_args_list]
+        self.assertEqual([r.full_url for r in requests], [self.latest, target, self.latest + ".sha256"])
+        self.assertFalse(any(r.has_header("Authorization") or r.has_header("Cookie") for r in requests))
+        self.assertNotIn("sig=private", self.stdout.getvalue() + self.stderr.getvalue())
+        self.assertEqual(self.run.call_count, 2)
+        self.assertEqual(self.run.call_args_list[0], self.run.call_args_list[1])
+        self.assertEqual(list(self.tmp.iterdir()), [])
+        self.assertEqual(json.loads(self.config.read_text())["server"], "keep")
+        settings = (self.account / "settings.json").read_text()
+        self.assertIn("/test/bin/node " + command + "claude-code", settings)
+        if sys.version_info >= (3, 11):
+            self.assertIn("/test/bin/node " + command + "codex", self.codex.read_text())
+
+        source = Path.home() / "checkout"
+        os.environ["AGENT_MEMORY_SOURCE"] = str(source)
+        self.fetch.reset_mock()
+        self.run.reset_mock()
+        self.assertEqual(apply.main(), 0)
+        self.assertIn("no checkout at " + str(source), self.stdout.getvalue())
+        self.run.assert_not_called()
+        self.assertEqual((self.account / "settings.json").read_text(), settings)
+        (self.account / "settings.json").unlink()
+        cli = source / "local/agent-memory.mjs"
+        cli.parent.mkdir(parents=True)
+        cli.write_bytes(self.asset)
+        self.assertEqual(apply.main(), 0, self.stderr.getvalue())
+        self.fetch.assert_not_called()
+        self.assertEqual(self.run.call_args.args[0][1], str(cli))
+        self.assertEqual((self.account / "settings.json").read_text(), settings)
+
+    def test_failed_release_leaves_config_and_hooks_alone(self):
+        self.config.write_text('{"server":"keep"}')
+        self.codex.write_text('model = "keep"\n')
+        self.account.mkdir()
+        keep = [{"hooks": [{"command": "/old/bin/agent-memory hook claude-code"}]}]
+        settings = self.account / "settings.json"
+        settings.write_text(json.dumps({"hooks": {"Stop": keep}}))
+        for reason, replies in [
+            ("mismatch", [self.response(b"changed"), self.response(self.checksum)]),
+            ("extra line", [self.response(self.asset), self.response(self.checksum * 2)]),
+            ("fetch failed", [self.response(self.asset), OSError("failed at ?sig=private")]),
+            ("wrong host", [self.response(redirect="https://github.com.example.org/download?sig=private")]),
+            ("downgrade", [self.response(redirect="http://github.com/download?sig=private")]),
+        ]:
+            with self.subTest(reason=reason):
+                self.fetch.reset_mock()
+                self.fetch.side_effect = replies
+                self.assertEqual(apply.main(), 1)
+                self.assertEqual(self.fetch.call_count, len(replies))
+                self.run.assert_not_called()
+                self.assertEqual(self.config.read_text(), '{"server":"keep"}')
+                self.assertEqual(self.codex.read_text(), 'model = "keep"\n')
+                self.assertEqual(json.loads(settings.read_text())["hooks"]["Stop"], keep)
+                self.assertNotIn("sig=private", self.stdout.getvalue() + self.stderr.getvalue())
+                self.assertNotIn("Error: provisioning", self.stderr.getvalue())
+                self.assertEqual(list(self.tmp.iterdir()), [])
 
 
 if __name__ == "__main__":
