@@ -9,6 +9,8 @@ The tracked git hooks run `ai/apply --since REV` after pulls that change ai/."""
 
 import argparse
 from datetime import datetime, timezone
+import hashlib
+from http.client import HTTPException
 import importlib.util
 import json
 import os
@@ -18,6 +20,10 @@ import shlex
 import shutil
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
+from urllib.error import HTTPError
+from urllib.parse import urlsplit
+from urllib.request import HTTPRedirectHandler, ProxyHandler, build_opener
 
 
 AI = Path(__file__).resolve().parent
@@ -25,6 +31,8 @@ AI = Path(__file__).resolve().parent
 ACCOUNTS = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "dotfiles/ai-accounts"
 MANIFEST = "ai/skills/third-party/sources.json"
 FIRST_RUN = "ai/apply --account CONFIG_DIR PROFILE DEFAULT_MODEL [--account ...]"
+RELEASE = "https://github.com/wrick17/agent-memory/releases/latest/download/"
+INSTALLER = "agent-memory-install.mjs"
 # Agent Memory features this setup turns on; each table merges into the config, keeping its other keys.
 AGENT_MEMORY_FLAGS = {
     "inject": {"enabled": True},
@@ -129,6 +137,27 @@ def enable_agent_memory(file):
         return False
     write_private(file, json.dumps(merged, indent=2) + "\n")
     return True
+
+
+class ReleaseRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        target = urlsplit(newurl)
+        if target.scheme != "https" or target.netloc not in ("github.com", "release-assets.githubusercontent.com"):
+            raise ValueError("untrusted Agent Memory release redirect")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def release_asset(name):
+    # Use anonymous requests and keep signed redirect URLs out of error messages.
+    opener = build_opener(ProxyHandler({}), ReleaseRedirect())
+    try:
+        with opener.open(RELEASE + name, timeout=30) as response:
+            if response.status != 200:
+                raise ValueError("unexpected release response")
+            return response.read()
+    except (OSError, HTTPException, ValueError) as error:
+        status = f" (HTTP {error.code})" if isinstance(error, HTTPError) else ""
+        raise ValueError(f"could not download {name} from GitHub{status}") from None
 
 
 def run_install(node, cli):
@@ -253,17 +282,32 @@ def load_launchd(plist):
 
 
 def setup_agent_memory():
-    """Install the Agent Memory client from its checkout and register its Codex hooks.
+    """Install the latest release or an explicit development checkout and register its Codex hooks.
     Returns (node, Claude hooks) for provisioning, or None when skipped. Raises on a failed install."""
-    source = Path(os.environ.get("AGENT_MEMORY_SOURCE") or Path.home() / "Projects/personal/memory").expanduser()
-    cli = source / "local/agent-memory.mjs"
-    if not cli.is_file():
-        print(f"Warning: Agent Memory: no checkout at {source} (set AGENT_MEMORY_SOURCE to its path); skipped")
-        return None
+    source = os.environ.get("AGENT_MEMORY_SOURCE")
+    if source:
+        source = Path(source).expanduser()
+        cli = source / "local/agent-memory.mjs"
+        if not cli.is_file():
+            print(f"Warning: Agent Memory: no checkout at {source} (set AGENT_MEMORY_SOURCE to its path); skipped")
+            return None
     node = find_node()
     if not node:
         print("Warning: Agent Memory: no Node 24 or newer on PATH or in fnm; skipped")
         return None
+    if source:
+        return install_agent_memory(node, cli, source)
+
+    with TemporaryDirectory(prefix="agent-memory-release-") as directory:
+        cli = Path(directory) / INSTALLER
+        cli.write_bytes(release_asset(INSTALLER))
+        digest = hashlib.sha256(cli.read_bytes()).hexdigest()
+        if release_asset(INSTALLER + ".sha256") != f"{digest}  {INSTALLER}\n".encode("ascii"):
+            raise ValueError("invalid Agent Memory release SHA-256 checksum")
+        return install_agent_memory(node, cli, "the latest GitHub release")
+
+
+def install_agent_memory(node, cli, source):
     config = Path(os.environ.get("AGENT_MEMORY_HOME") or Path.home() / ".agent-memory") / "config.json"
     if not config.exists():
         run_install(node, cli)  # creates the private config the flags merge into
