@@ -24,7 +24,7 @@ Pick the effort from the diff's size and risk, within the caps in the `delegatio
 
 - `low`: a small change with no security, migration, data-loss, or release risk.
 - `medium`: routine changes.
-- `high`, or `xhigh` for Sol only: security, migration, data-loss, or release risk, or a large cross-module change.
+- `high`: security, migration, data-loss, or release risk, or a large cross-module change.
 
 Never use `max` or `ultra` unless the user asks for it.
 
