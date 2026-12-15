@@ -10,7 +10,7 @@ Anything you post for the user goes out in their name. Write for a reader who ha
 ## Writer
 
 - Claude Sonnet or Claude Opus writes this text, at the latest version in the live catalog. Use Sonnet for routine posts such as comments, chat messages, emails, and status updates. Use Opus for long docs, reports, and Postplans.
-- Any other model, including the main thread, Astra, or Terra, delegates the draft to a Sonnet or Opus writer under the `delegation` skill. Pass it the facts, the surface, and the audience. Then post the returned text verbatim.
+- Any other model, including the main thread, Sol, or Terra, delegates the draft to a Sonnet or Opus writer under the `delegation` skill. Pass it the facts, the surface, and the audience. Then post the returned text verbatim.
 - If neither Sonnet nor Opus is available, such as when both have hit usage limits, a GPT model writes the text under this skill. Tell the user it did. Switch back to Claude once it is available again.
 - Commit messages are out of scope; their author writes them under `technical-writing`.
 
@@ -32,7 +32,7 @@ Anything you post for the user goes out in their name. Write for a reader who ha
 
 ## Wording
 
-- **Plain words.** Write in the reader's terms. Leave out agent-internal vocabulary: model and role names such as Astra, Terra, or Opus, worker or slot counts, task IDs such as `MG0`, orchestration steps, and the agent's own checkpoints. Name the owner as a person or team.
+- **Plain words.** Write in the reader's terms. Leave out agent-internal vocabulary: model and role names such as Sol, Terra, or Opus, worker or slot counts, task IDs such as `MG0`, orchestration steps, and the agent's own checkpoints. Name the owner as a person or team.
 - **The user's voice.** Write as the user would, in first person where the surface expects it. Leave out any mention of agents unless the user asks for it.
 - **Absolute times.** Write `4 Nov, 10:17 IST`, not `T+3-5h` relative to an anchor the reader has to look up. Give a range only when the uncertainty matters.
 - **Every detail, once.** Keep every number, date, ID, and result. State each one once. Say a caveat such as "estimate, not a commitment" once, next to the value it qualifies.

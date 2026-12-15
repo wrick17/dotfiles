@@ -1,11 +1,11 @@
 ---
 name: hill-climb
-description: Improve a target round by round until an Astra and Opus council scores every rubric category at the bar. Use when the user asks to hill climb, or to keep iterating on a UI, code, docs, or an eval score until judges agree it is good.
+description: Improve a target round by round until an Opus and Astra council scores every rubric category at the bar. Use when the user asks to hill climb, or to keep iterating on a UI, code, docs, or an eval score until judges agree it is good.
 ---
 
 # Hill climb
 
-A hill climb repeats one round: score the target, fix what the scores point at, score again. Two judges form the council: Astra and Opus. The climb ends at a pass (every judge clears the bar in every category in the same round) or at a plateau.
+A hill climb repeats one round: score the target, fix what the scores point at, score again. Two judges form the council: Opus and Astra. The climb ends at a pass (every judge clears the bar in every category in the same round) or at a plateau.
 
 ## Set up
 
@@ -19,14 +19,14 @@ A hill climb repeats one round: score the target, fix what the scores point at, 
 ## Each round
 
 1. Capture the target fresh and run the metric.
-2. Convene the council: start one fresh Astra judge and one fresh Opus judge in parallel, read-only, through the orchestration layer in the `delegation` skill. Give both the same judge brief. A fresh judge each round keeps earlier scores out of its context.
+2. Convene the council: start one fresh Opus judge and one fresh Astra judge in parallel, read-only, through the orchestration layer in the `delegation` skill. Give both the same judge brief. A fresh judge each round keeps earlier scores out of its context.
 3. Add the round to the score table: one row per judge, one column per category, for the target and each anchor, plus the metric.
 4. Check the exits in order:
    - **Pass**: both judges rate every target category at or above the bar, and the metric meets its threshold. Stop.
    - **Plateau**: neither judge's lowest target category score has risen for 3 rounds in a row. Stop.
    - Otherwise, continue.
 5. Merge the findings. Keep findings both judges raise, and findings from one judge that come with a concrete fix. Rank them by how much they lift the lowest categories. Record disagreements.
-6. Fix: send the ranked findings to Astra or Opus workers, routed by the coding split in the `delegation` skill. Each worker applies its findings and runs the build-and-load checks. The scope stays inside the target; a fix never adds features. Revert any fix that drops the metric before the next round.
+6. Fix: send the ranked findings to Opus or Sol workers, routed by the coding split in the `delegation` skill. Each worker applies its findings and runs the build-and-load checks. The scope stays inside the target; a fix never adds features. Revert any fix that drops the metric before the next round.
 
 ## Judge brief
 
