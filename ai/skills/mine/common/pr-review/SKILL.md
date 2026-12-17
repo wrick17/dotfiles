@@ -87,6 +87,8 @@ cc @login
 
 The review body opens with the verdict headline, such as `**Changes requested: 2 issues to fix before merge.**` or `**Approved.** 3 small suggestions inline: fix them, or resolve any you decide to skip with a reason, then merge.` Then it lists the findings without a diff line, and the pre-existing and follow-up items under a `Not part of this PR` label.
 
+The body holds only what needs the author's action or attention. Leave out what is fine: changes that look correct, merges that touch nothing, a summary of the diff. Never mention CI or status checks such as SonarQube, passing or failing: GitHub already shows them on the PR. A clean approval is the headline alone, such as `**Approved.**`
+
 ## 6. Post
 
 1. Re-read `headRefOid`. When it moved past the reviewed SHA, run steps 3–5 again on the new head, once.
@@ -109,13 +111,19 @@ A re-review checks the work since your last review instead of starting over.
 
    ```sh
    gh api graphql -f o=<owner> -f r=<repo> -F n=<n> -f query='
-   query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){reviewThreads(first:100){nodes{id isResolved isOutdated path line comments(first:1){nodes{author{login} body}}}}}}}'
+   query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){reviewThreads(first:100){nodes{id isResolved isOutdated path line comments(first:50){nodes{author{login} body}}}}}}}'
    ```
 
-3. **Brief the reviewer** with the new diff and each open thread, under the `scoped-review` re-review rules. For each open thread the reviewer answers: fixed, or still broken with the reason. New findings in the new commits are classified as usual.
-4. **Settle threads.** Resolve each fixed thread with the `resolveReviewThread` GraphQL mutation. A thread the author resolved stays resolved: for a suggestion or question, that is their decision to skip it. A resolved must-fix that is still broken stays blocking, and the review body says so.
+3. **Brief the reviewer** with the new diff and each open thread with its replies, under the `scoped-review` re-review rules. For each open thread the reviewer answers one of:
+   - **Fixed**: the new code fixes the issue.
+   - **Outdated**: the commented code was removed or rewritten, and the concern no longer applies to the new code. GitHub's `isOutdated` flag only means the line changed; the reviewer checks the new code first, because the issue can move with it.
+   - **Addressed**: the author's reply settles it, such as an answer to a question, a reason to skip a suggestion, or a must-fix shown not to be a bug.
+   - **Still open**, with the reason.
+
+   New findings in the new commits are classified as usual.
+4. **Settle threads.** Resolve every thread judged fixed, outdated, or addressed with the `resolveReviewThread` GraphQL mutation. Leave a still-open thread unresolved. A thread the author resolved stays resolved: for a suggestion or question, that is their decision to skip it. A resolved must-fix that is still broken stays blocking, and the review body says so.
 5. **Verdict.** It follows step 3 over what is still open plus the new findings. A new `APPROVE` replaces your earlier changes-requested state, so no dismissal is needed.
-6. **Comments.** Post only new findings inline. The body opens with what changed since your last review, such as `**Approved.** Both issues from my last review are fixed.`
+6. **Comments.** Post only new findings inline. The headline says in one line whether your earlier findings are fixed, such as `**Approved.** Both issues from my last review are fixed.` The rest of the body lists only items that still need action: no recap of what was fixed or what looks fine.
 
 ## 7. Report
 
