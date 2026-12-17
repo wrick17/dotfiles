@@ -1,6 +1,6 @@
 ---
 name: pr-review
-description: Reviews GitHub pull requests and posts the verdict on GitHub: request changes when a blocking finding exists, approve otherwise, with one plain-language comment per finding. Use when the user gives one or more PR links or numbers to review, or runs /pr-review.
+description: Reviews GitHub pull requests and posts the verdict on GitHub: request changes when a blocking finding exists, approve otherwise, with one plain-language comment per finding, then watches each PR and re-reviews every fix until it is green and approved. Use when the user gives one or more PR links or numbers to review, or runs /pr-review.
 ---
 
 # PR review
@@ -131,4 +131,19 @@ A re-review checks the work since your last review instead of starting over.
 
 Report a table with one row per PR: PR link, verdict posted, counts of must-fix, suggestion, and question comments, threads resolved on a re-review, people tagged, and the review link. Follow it with the `scoped-review` report lists.
 
-Done when every PR given is either reviewed with its review posted against the current head, or listed as skipped with the reason.
+Report again after every re-review the watch triggers, with the same table for that PR.
+
+## 8. Watch until green and approved
+
+After the first post, watch every PR until it is **green and approved**: your latest review on it is an approval (or a `COMMENT` with an approved headline on your own PR), and every required check passes. Read the checks with `gh pr checks <n> -R <owner/repo> --required --json name,bucket`; pass means bucket `pass` or `skipping`. When the repo marks no check as required, use all checks. A merged or closed PR also leaves the watch.
+
+- **T3 Code:** call `watch_pull_request` once per PR with `until: "merged"`, then end the turn. The watch stays on across wakes.
+- **Other runtimes:** poll each PR every 10 minutes with the runtime's recurring run, such as `/loop` in Claude Code. With no recurring run, tell the user the watch is not running.
+
+On each wake or poll, re-read `headRefOid` and your open threads:
+
+- **A fix landed:** the head moved past your last review's `commit_id`, or the author replied on one of your open threads. Run the Re-review section right away, before checks finish, and post.
+- **Approved, checks still running or failing:** keep watching. The author owns failing checks; a new commit that fixes them is a fix that landed.
+- **Green and approved:** stop watching it (`unwatch_pull_request` in T3 Code) and report it as done.
+
+Done when every PR given is green and approved, merged, closed, or listed as skipped with the reason.
