@@ -15,11 +15,17 @@ description: Hard requirements for every PR in a Sequoia repository (owner Sequo
 
 ## PR checks and monitoring
 
-- Monitor every PR raised for the user until all required checks pass and all the PRs are merged. Continue monitoring after reruns, new commits, and user intervention.
+- Monitor every PR raised for the user until all required checks pass and all the PRs are merged. Continue monitoring after reruns, new commits, and user intervention. Merge only when the user asks; otherwise report a PR as ready once it is.
+- Act only on checks and review comments newer than the latest push. Verify every bot or reviewer finding against the code before changing anything. Answer a false positive or low-value ask with a reply that gives the reason, and resolve its thread once the reply has posted.
+- When review fixes start to grow the PR meaningfully, stop and check with the user.
+- Before calling a PR ready, fetch its base. Rebase when it is `BEHIND` or `DIRTY`, or when new base commits touch the PR's files: `watch_pull_request` alerts on conflicts, not on `BEHIND`.
+- When another PR makes this one obsolete, stop watching it, report it, and ask before closing it.
 - Inspect failed check logs. For worker or infrastructure failures, rerun the failed checks up to three times per check before reporting a persistent failure to the user.
 - Semgrep is optional. Do not report Semgrep failures or treat them as blockers to completion.
 - Sonar is mandatory. If Sonar fails, inspect the run logs and extract the Sonar dashboard status link, generally starting with `https://sonar-qa.sequoia-development.com/dashboard`. Give the user the link and wait for them to handle the issue in the dashboard and confirm it is resolved. Do not attempt to fix Sonar findings yourself. If the logs contain no dashboard link, report that along with the run link.
-- In T3 Code, use `watch_pull_request` when available and resume monitoring when notified. Follow the retry and Sonar rules on each update until every PR meets the completion condition above.
+- In T3 Code, use `watch_pull_request` when available and resume monitoring when notified. Follow the retry and Sonar rules on each update until every PR meets the completion condition above. Call `unwatch_pull_request` before handing off, blocking, or asking the user a question, and watch again when the work resumes.
+- When a wake needs no action, end the turn silently, with no post or report.
+- When a `gh` call fails on a rate limit, check `gh api rate_limit --jq .resources.graphql`. `gh pr view` and `gh pr checks` run on GraphQL too; while it is low, read the PR with `gh api repos/<owner>/<repo>/pulls/<n> --jq '.head.sha, .mergeable_state'` and its checks with `gh api repos/<owner>/<repo>/commits/<sha>/check-runs`.
 
 ## Thread title progress (T3 Code)
 
