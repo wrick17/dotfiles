@@ -18,7 +18,7 @@ description: Hard requirements for every PR in a Sequoia repository (owner Sequo
 - Monitor every PR raised for the user until all required checks pass and all the PRs are merged. Continue monitoring after reruns, new commits, and user intervention. Merge only when the user asks; otherwise report a PR as ready once it is.
 - Act only on checks and review comments newer than the latest push. Verify every bot or reviewer finding against the code before changing anything. Answer a false positive or low-value ask with a reply that gives the reason, and resolve its thread once the reply has posted.
 - When review fixes start to grow the PR meaningfully, stop and check with the user.
-- On a PR the user authored, before calling it ready, fetch its base. Rebase when it is `BEHIND` or `DIRTY`, or when new base commits touch the PR's files: `watch_pull_request` alerts on conflicts, not on `BEHIND`.
+- On a PR the user authored, before calling it ready, fetch its base. Merge the base into the branch when it is `BEHIND` or `DIRTY`, or when new base commits touch the PR's files: `watch_pull_request` alerts on conflicts, not on `BEHIND`. Push it as a normal push; never force-push a PR branch.
 - When another PR makes this one obsolete, stop watching it, report it, and ask before closing it.
 - Inspect failed check logs. For worker or infrastructure failures, rerun the failed checks up to three times per check before reporting a persistent failure to the user.
 - Semgrep is optional. Do not report Semgrep failures or treat them as blockers to completion.
