@@ -9,6 +9,8 @@ Reviews each PR under `scoped-review`, then posts one GitHub review per PR under
 
 Load first: `scoped-review`, `writing`, `github-accounts` when it exists, and `delegation` when there is more than one PR.
 
+**Rate limits.** When a `gh` call fails on a rate limit, check `gh api rate_limit --jq .resources.graphql`. `gh pr view` and `gh pr checks` run on GraphQL too; while it is low, read the PR with `gh api repos/<owner>/<repo>/pulls/<n> --jq '.head.sha, .mergeable_state'` and its checks with `gh api repos/<owner>/<repo>/commits/<sha>/check-runs`. Blame and review threads have no REST equivalent: wait for the `reset` time before those calls.
+
 ## 1. Resolve each PR
 
 For every PR the user gave:
@@ -94,13 +96,13 @@ The body holds only what needs the author's action or attention. Leave out what 
 ## 6. Post
 
 1. Re-read `headRefOid`. When it moved past the reviewed SHA, run steps 3–5 again on the new head, once.
-2. Write the payload to a file in the session temp folder and post one review per PR:
+2. Scan the whole payload, quoted code and suggestion blocks included, for secrets and private details, and cut them. Write the payload to a file in the session temp folder and post one review per PR:
 
 ```sh
 gh api repos/<owner>/<repo>/pulls/<n>/reviews --method POST --input <payload.json>
 ```
 
-Payload: `commit_id` (the reviewed SHA), `event`, `body`, and `comments`, each with `path`, `line`, `side`, and `body`.
+Payload: `commit_id` (the reviewed SHA), `event`, `body`, and `comments`, each with `path`, `line`, `side`, and `body`. The response's `html_url` is the review link for the report; a response without one is a failed post.
 
 3. When GitHub rejects an inline comment's line, move that comment into the review body and post again.
 
@@ -108,7 +110,7 @@ Payload: `commit_id` (the reviewed SHA), `event`, `body`, and `comments`, each w
 
 A re-review checks the work since your last review instead of starting over.
 
-1. **Diff since last review.** Compare the last review's `commit_id` with the head: `gh api repos/<owner>/<repo>/compare/<last commit_id>...<head>`. When that commit is gone after a force-push or rebase, review the full PR as a first review.
+1. **Diff since last review.** Compare the last review's `commit_id` with the head: `gh api repos/<owner>/<repo>/compare/<last commit_id>...<head>`. When that commit is gone after a force-push or rebase, review the full PR as a first review. When the new commits merge the base branch in, such as a conflict fix, the compare also carries the base's own changes: give the reviewer the full PR diff at the head instead.
 2. **Your open threads.** List them, with your login as the first comment's author:
 
    ```sh
@@ -123,7 +125,7 @@ A re-review checks the work since your last review instead of starting over.
    - **Still open**, with the reason.
 
    New findings in the new commits are classified as usual.
-4. **Settle threads.** Resolve every thread judged fixed, outdated, or addressed with the `resolveReviewThread` GraphQL mutation. Leave a still-open thread unresolved. A thread the author resolved stays resolved: for a suggestion or question, that is their decision to skip it. A resolved must-fix that is still broken stays blocking, and the review body says so.
+4. **Settle threads.** Once the review has posted (section 6), resolve every thread judged fixed, outdated, or addressed with the `resolveReviewThread` GraphQL mutation. Leave a still-open thread unresolved. A thread the author resolved stays resolved: for a suggestion or question, that is their decision to skip it. A resolved must-fix that is still broken stays blocking, and the review body says so.
 5. **Verdict.** It follows step 3 over what is still open plus the new findings. A new `APPROVE` replaces your earlier changes-requested state, so no dismissal is needed.
 6. **Comments.** Post only new findings inline. The headline says in one line whether your earlier findings are fixed, such as `**Approved.** Both issues from my last review are fixed.` The rest of the body lists only items that still need action: no recap of what was fixed or what looks fine.
 
@@ -135,15 +137,15 @@ Report again after every re-review the watch triggers, with the same table for t
 
 ## 8. Watch until green and approved
 
-After the first post, watch every PR until it is **green and approved**: your latest review on it is an approval (or a `COMMENT` with an approved headline on your own PR), and every required check passes. Read the checks with `gh pr checks <n> -R <owner/repo> --required --json name,bucket`; pass means bucket `pass` or `skipping`. When the repo marks no check as required, use all checks. A merged or closed PR also leaves the watch.
+After the first post, watch every PR until it is **green and approved**: your latest review on it is an approval (or a `COMMENT` with an approved headline on your own PR), every required check passes, and the PR merges cleanly into its base (`mergeStateStatus` is not `DIRTY`). Read the checks with `gh pr checks <n> -R <owner/repo> --required --json name,bucket`; pass means bucket `pass` or `skipping`. When the repo marks no check as required, use all checks. A merged or closed PR also leaves the watch.
 
-- **T3 Code:** call `watch_pull_request` once per PR with `until: "merged"`, then end the turn. The watch stays on across wakes.
+- **T3 Code:** call `watch_pull_request` once per PR with `until: "merged"`, then end the turn. The watch stays on across wakes. Call `unwatch_pull_request` before handing off, blocking, or asking the user a question.
 - **Other runtimes:** poll each PR every 10 minutes with the runtime's recurring run, such as `/loop` in Claude Code. With no recurring run, tell the user the watch is not running.
 
-On each wake or poll, re-read `headRefOid` and your open threads:
+On each wake or poll, re-read `headRefOid`, `mergeStateStatus`, and your open threads:
 
 - **A fix landed:** the head moved past your last review's `commit_id`, or the author replied on one of your open threads. Run the Re-review section right away, before checks finish, and post.
-- **Approved, checks still running or failing:** keep watching. The author owns failing checks; a new commit that fixes them is a fix that landed.
+- **Nothing to act on**, such as checks still running or failing, an open merge conflict, or no reply yet to your findings: end the turn silently, with no post or report. The author owns failing checks and merge conflicts; the commit that fixes either is a fix that landed.
 - **Green and approved:** stop watching it (`unwatch_pull_request` in T3 Code) and report it as done.
 
 Done when every PR given is green and approved, merged, closed, or listed as skipped with the reason.
