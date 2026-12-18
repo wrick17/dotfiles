@@ -24,7 +24,7 @@ description: Rules for rendered visuals, diagrams, HTML reports, and Postplan up
 - When a substantial report or implementation plan needs an artifact, create HTML in a temporary directory and upload it with `node ~/Projects/personal/postplan/scripts/upload.mjs <file>.html --folder work` for Work tasks or `--folder personal` for Personal tasks. Choose the folder from the actual task context, regardless of the active machine profile. To revise a Postplan, re-upload with `--draft <ID>` so its URL stays the same. Always pass the folder, for new uploads and `--draft` updates alike. Use lowercase flag values as required by the [Postplan docs](https://github.com/wrick17/postplan#check-publish-and-update); the official CLI has no `--folder` option.
 - Read the Postplan API key only from the global `POSTPLAN_API_KEY` environment variable. Never take it from `~/.postplan`, key files, repository config, CLI flags, chat, or memory, and never copy it anywhere else. If the variable is unset, stop and ask the user to set it.
 - Share Postplan links only with the user, in chat. Never put a Postplan link or a mention of a Postplan in Jira or Confluence.
-- The session scratchpad can be cleared mid-task. If the HTML source disappears, recover it from the `html_render` attachment copy (`~/.t3/userdata/attachments/*-html.html`) or re-fetch the live Postplan page.
+- The scratchpad survives across turns of the same session. Keep HTML source that must outlive the session in a durable per-task folder outside Git repos. If the source disappears, recover it from the `html_render` attachment copy (`~/.t3/userdata/attachments/*-html.html`) or re-fetch the live Postplan page.
 
 ### Audience and structure
 

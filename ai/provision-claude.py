@@ -190,7 +190,20 @@ def provision(config, profile, default_model, refresh=False, agent_memory=None):
     temp = "bash " + shlex.quote(str(AI / "common/session-temp.sh")) + " claude"
     # Async: the start hook prints nothing and its process launch is slow during Claude startup, so it must not delay the session.
     register("SessionStart", "session-temp.sh", temp, 30, **{"async": True})
-    register("SessionEnd", "session-temp.sh", temp, 30)
+    if "SessionEnd" in hooks:
+        kept = []
+        for group in hooks["SessionEnd"]:
+            items = group.get("hooks", [])
+            others = [h for h in items if "session-temp.sh" not in h.get("command", "")]
+            if len(others) < len(items):
+                if not others:
+                    continue
+                group = {**group, "hooks": others}
+            kept.append(group)
+        if kept:
+            hooks["SessionEnd"] = kept
+        else:
+            del hooks["SessionEnd"]
     if agent_memory:
         # Replace every agent-memory entry, so a changed event set or an old hand-written command never lingers.
         node, wanted = agent_memory

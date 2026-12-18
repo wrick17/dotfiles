@@ -105,7 +105,7 @@ Load the matching skill before the work it covers. These skills hold the full ru
 ## Workspace
 
 - Read all applicable repository and module instructions, including the nearest `AGENTS.md` or `CLAUDE.md`, before editing. Follow the current runtime's instruction precedence.
-- Put temporary files only in the session's temp folder: Claude Code's scratchpad, or the Codex folder named by the SessionStart hook. Never use fixed paths such as `/tmp/<name>`; scripts create their temp dirs with `mktemp -d` inside that folder.
+- Put temporary files only in the session's temp folder, either Claude Code's scratchpad or the Codex folder named by the `SessionStart` hook. Use `mktemp -d` inside that folder instead of fixed paths such as `/tmp/<name>`. The folder survives across turns of the same session, and the `SessionStart` sweep removes it once no process owns it and it has been idle for at least 7 days. Keep deliverables that must outlive the session and files another thread needs in a durable per-task folder outside Git repos.
 
 ## Memory and continuity
 

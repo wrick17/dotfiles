@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# One temp folder per agent session. Registered for SessionStart and SessionEnd:
+# One temp folder per agent session, kept across turns and resumes. Registered for SessionStart:
 #   bash session-temp.sh <claude|codex>   (hook JSON on stdin)
-# SessionStart marks the session's folder with its owner process (PID and start time) and deletes
-# other folders whose owner is provably gone (crash fallback). SessionEnd deletes the folder only
-# when this same owner claimed it. Unmarked folders are never touched. Always exits 0.
+# SessionStart marks the session's folder with its owner process (PID and start time) and deletes other
+# folders once no process owns them and they have been idle for 7 days. Hosts such as T3 Code run a new
+# process per turn, so an ended process does not mean an ended session: other events, SessionEnd
+# included, do nothing. Unmarked folders are never touched. Always exits 0.
 set -u
 
 runtime=${1:-}
@@ -22,7 +23,7 @@ export LC_ALL=C TZ=UTC
 LSTART='^[A-Z][a-z]{2} [A-Z][a-z]{2} [0-9]{1,2} [0-9]{2}:[0-9]{2}:[0-9]{2} [0-9]{4}$'
 
 # A non-whitespace separator, so empty fields do not collapse.
-IFS=$'\x1f' read -r event sid reason cwd < <(jq -r '[.hook_event_name, .session_id, .reason, .cwd] | map(. // "" | tostring) | join("\u001f")' 2>/dev/null) || exit 0
+IFS=$'\x1f' read -r event sid cwd < <(jq -r '[.hook_event_name, .session_id, .cwd] | map(. // "" | tostring) | join("\u001f")' 2>/dev/null) || exit 0
 # session_id becomes a path component, so allow only a plain safe name.
 [[ $sid =~ ^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$ ]] || exit 0
 
@@ -121,7 +122,7 @@ codex_in_use() {
   [ -z "$self" ]
 }
 
-# Delete in the background so a big folder cannot outlast the hook timeout (Codex SessionEnd allows 3 s).
+# Delete in the background so a big folder cannot outlast the hook timeout.
 # The rm gets no lock fd and no stdout/stderr, so it neither holds the lock nor keeps the hook's pipes open.
 delete_later() { nohup rm -rf -- "$@" </dev/null >/dev/null 2>&1 9>&- & }
 
@@ -143,7 +144,8 @@ remove_dir() {
 
 session_dir() {
   if [ "$runtime" = codex ]; then
-    printf '%s' "$root/$sid"
+    # Only a real folder this user owns, never one reached through a symlink.
+    [ -d "$root/$sid" ] && [ ! -L "$root/$sid" ] && [ -O "$root/$sid" ] && printf '%s' "$root/$sid"
   else
     # Claude's folder is <root>/<project slug>/<session id>; skip anything reached through a symlink.
     local d
@@ -181,18 +183,22 @@ case $event in
   SessionStart)
     [ "$runtime" = codex ] && mkdir -p -m 700 "$root" 2>/dev/null
     root_ok || exit 0
+    # The marker's mtime is the session's last start, which the sweep reads as idle time. Refresh it before
+    # waiting for the lock: a sweep can hold the lock for seconds, and a resume that times out must still count.
+    dir=$(session_dir)
+    [ -n "$dir" ] && [ -f "$dir/$marker" ] && [ ! -L "$dir/$marker" ] && touch -c "$dir/$marker" 2>/dev/null
     locked=
     lock 2 && locked=1
     if [ "$runtime" = codex ]; then
       mkdir -m 700 "$root/$sid" 2>/dev/null
-      [ -d "$root/$sid" ] && printf 'Session temp folder: %s\nPut every temporary file in this folder (use mktemp -d inside it for scratch work). Never use fixed paths such as /tmp/<name>. The folder is deleted when the session ends.\n' "$root/$sid"
+      [ -d "$root/$sid" ] && printf 'Session temp folder: %s\nPut every temporary file in this folder (use mktemp -d inside it for scratch work). Never use fixed paths such as /tmp/<name>. The folder persists across turns of this session; it is removed only after no process owns it and it has been idle for 7 days.\n' "$root/$sid"
     fi
     # Without the lock or a trustworthy process list, skip claiming and cleanup.
     [ -n "$locked" ] && load_procs || exit 0
     dir=$(session_dir)
     [ -z "$dir" ] && [ "$runtime" = claude ] && dir=$(create_claude_dir)
     if [ -n "$dir" ] && [ -d "$dir" ] && [ ! -L "$dir" ]; then
-      # Keep a live owner's marker (resume, compact, or a repeat start in the same process).
+      # Keep a live owner's marker (resume, compact, a repeat start in the same process, or Codex's shared app-server).
       if ! read_marker "$dir/$marker" || owner_dead "$m_pid" "$m_start"; then
         # No identifiable owner means no marker, so the folder is never reclaimed by mistake.
         if pid=$(owner_pid) && start=$(start_time "$pid"); then
@@ -200,40 +206,47 @@ case $event in
         fi
       fi
     fi
-    # Crash fallback for other sessions: keep anything not provably dead.
+    # Reclaim other sessions' folders: keep anything not provably dead or touched within the retention window.
+    # Idle time: one find screens every marker's mtime (refreshed on each start), and only a folder whose marker
+    # is stale gets a walk for any newer file, so the common path costs one process and a session that ran long
+    # in a single process before it died still counts its recent files. The walk covers the marker too and runs
+    # last, right before the delete, so a resume's refresh or a write made during the slower checks is seen.
+    # shortcut: the walk of a stale folder is unbounded, so a huge idle folder can outlast the hook timeout and is retried next start; cap it with -maxdepth if that shows up.
+    idle_min=10080 # 7 days
+    # Each candidate costs several process launches under the lock, so a start checks a few and leaves the rest
+    # to later starts; this bounds both the session's startup delay and how long other starts wait for the lock.
+    # Starting at a random candidate keeps folders that are always kept from using up every start's budget.
+    budget=5
+    unset stale
     markers=() configs=("$config" "$HOME/.claude")
-    if [ "$runtime" = claude ]; then set -- "$root"/*/*/"$marker"; else set -- "$root"/*/"$marker"; fi
+    if [ "$runtime" = claude ]; then set -- "$root"/*/*/"$marker"; depth=3; else set -- "$root"/*/"$marker"; depth=2; fi
     for m in "$@"; do
       [ -O "$m" ] && read_marker "$m" || continue
       markers+=("$m")
       [[ $m_config == /* ]] && configs+=("$m_config")
     done
-    for m in ${markers[@]+"${markers[@]}"}; do
+    n=${#markers[@]}
+    first=$((n ? RANDOM % n : 0))
+    for ((i = 0; i < n; i++)); do
+      m=${markers[(first + i) % n]}
       d=${m%/*}
       [ "${d##*/}" = "$sid" ] && continue
       read_marker "$m" || continue
       [ "$(start_time "$m_pid")" = "$m_start" ] && continue
+      # find skips markers reached through a symlink, which the glob follows, so those never qualify.
+      [ -n "${stale+x}" ] || stale=$'\n'$(find "$root" -mindepth "$depth" -maxdepth "$depth" -type f -name "$marker" -mmin +"$idle_min" 2>/dev/null)$'\n'
+      case $stale in *$'\n'"$m"$'\n'*) ;; *) continue ;; esac
+      [ $((budget -= 1)) -ge 0 ] || break
       owner_dead "$m_pid" "$m_start" || continue
       if [ "$runtime" = claude ]; then claude_in_use "${d##*/}" && continue; else codex_in_use && continue; fi
+      # A failed walk keeps the folder.
+      recent=$(find "$d" -mmin -"$idle_min" -print -quit 2>/dev/null) && [ -z "$recent" ] || continue
       remove_dir "$d"
     done
     # Trash containers left by a delete that did not finish belong to no session; anything else stays.
     for t in "$root"/.trash.*; do
       [ -d "$t" ] && [ ! -L "$t" ] && [ -O "$t" ] && [ -f "$t/$trash_marker" ] && [ ! -L "$t/$trash_marker" ] && delete_later "$t"
     done
-    ;;
-  SessionEnd)
-    # After /clear or /resume the same process keeps running and may still use the old folder;
-    # the crash fallback reclaims it once that process exits.
-    case $reason in clear | resume) exit 0 ;; esac
-    # A short lock wait keeps SessionEnd inside Codex's 3 s cap; a skipped delete is left to the crash fallback.
-    root_ok && lock 1 && load_procs || exit 0
-    dir=$(session_dir)
-    [ -n "$dir" ] && read_marker "$dir/$marker" || exit 0
-    # Only the process that claimed the folder deletes it.
-    if pid=$(owner_pid) && [ "$pid" = "$m_pid" ] && [ "$(start_time "$pid")" = "$m_start" ]; then
-      remove_dir "$dir"
-    fi
     ;;
 esac
 exit 0

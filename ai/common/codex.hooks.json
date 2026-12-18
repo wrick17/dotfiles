@@ -11,17 +11,6 @@
         ]
       }
     ],
-    "SessionEnd": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bash \"$HOME/dotfiles/ai/common/session-temp.sh\" codex",
-            "timeout": 3
-          }
-        ]
-      }
-    ],
     "PostToolUse": [
       {
         "matcher": "^mcp__t3.code__(delegate_task|task_status|t3_thread_wait|t3_background_wait)$",

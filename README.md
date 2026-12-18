@@ -96,7 +96,7 @@ Privacy: with `facts.synthesis` on, the client sends redacted command digests to
 
 Claude Code reloads hooks from `settings.json` while it runs. Codex loads hooks at start, so restart Codex after `hooks.json` changes, and approve new or changed hooks in `/hooks`.
 
-Both runtimes get session hooks that run `ai/common/session-temp.sh` at `SessionStart` and `SessionEnd`. Claude accounts call the script by its absolute path in this repo, so script edits arrive with a pull. The Codex entries use `"$HOME/dotfiles/..."`, which the shell expands, so the repo must live at `~/dotfiles`. Codex caps `SessionEnd` hooks at 3 seconds.
+Both runtimes run `ai/common/session-temp.sh` only at `SessionStart`. The temp folder survives across turns of the same session. The `SessionStart` sweep removes a folder only when its owner process is gone and the folder has been idle for at least 7 days. Claude accounts call the script by its absolute path in this repo, so script edits arrive with a pull. The Codex entry uses `"$HOME/dotfiles/..."`, which the shell expands, so the repo must live at `~/dotfiles`.
 
 Claude Code accounts have independent user settings, skills, and hooks. Each account's `CLAUDE.md` imports the shared rules from `ai/<profile>/claude.md` directly, so rule edits in this repo apply to every account. After the first apply, edit each account's local settings and skills as needed.
 

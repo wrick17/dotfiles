@@ -138,18 +138,28 @@ class ProvisionTest(unittest.TestCase):
             self.assertEqual(run(), 0)
             self.assertEqual(run(), 0)
             command = "bash " + str(ai / "common/session-temp.sh") + " claude"
-            expected = {"SessionStart": {"type": "command", "command": command, "timeout": 30, "async": True},
-                        "SessionEnd": {"type": "command", "command": command, "timeout": 30}}
-            # An entry from before the flag existed gains it on the next run.
-            settings = json.loads((personal / "settings.json").read_text())
-            settings["hooks"]["SessionStart"][0]["hooks"][0].pop("async")
-            (personal / "settings.json").write_text(json.dumps(settings))
+            legacy = {"type": "command", "command": command, "timeout": 30}
+            unrelated = {"type": "command", "command": "echo unrelated", "timeout": 7}
+            for config in (work, personal):
+                settings_path = config / "settings.json"
+                settings = json.loads(settings_path.read_text())
+                hooks = settings["hooks"]
+                self.assertNotIn("SessionEnd", hooks)
+                hooks["SessionEnd"] = [{"hooks": [legacy]}]
+                if config == personal:
+                    hooks["SessionEnd"].append({"matcher": "logout", "hooks": [legacy, unrelated]})
+                    # An entry from before the flag existed gains it on the next run.
+                    hooks["SessionStart"][0]["hooks"][0].pop("async")
+                settings_path.write_text(json.dumps(settings))
             self.assertEqual(run(), 0)
             for config in (work, personal):
                 hooks = json.loads((config / "settings.json").read_text())["hooks"]
-                for event in ("SessionStart", "SessionEnd"):
-                    entries = [h for g in hooks[event] for h in g["hooks"] if "session-temp.sh" in h["command"]]
-                    self.assertEqual(entries, [expected[event]])
+                entries = [h for g in hooks["SessionStart"] for h in g["hooks"] if "session-temp.sh" in h["command"]]
+                self.assertEqual(entries, [{**legacy, "async": True}])
+                if config == personal:
+                    self.assertEqual(hooks["SessionEnd"], [{"matcher": "logout", "hooks": [unrelated]}])
+                else:
+                    self.assertNotIn("SessionEnd", hooks)
             rules = [h for g in json.loads((work / "settings.json").read_text())["hooks"]["SessionStart"] for h in g["hooks"]
                      if "claude-session-rules.sh" in h["command"]]
             self.assertEqual(len(rules), 1)
