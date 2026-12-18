@@ -6,6 +6,7 @@ Load the `delegation` skill before delegating work, spawning or messaging a sub-
 
 - In a session launched by T3 Code, whose system prompt carries T3 Code orchestration guidance, use only T3 Code's orchestration layer for sub-agents and delegated tasks, through the `t3-code` MCP server (for example `orchestrator_capabilities`, `delegate_task`, `task_status`, and `task_cancel`). Never use the runtime's native orchestration or sub-agent tools there, even when they are available. If T3 Code orchestration is unavailable there, report the blocker; do not fall back to native orchestration.
 - In a session run directly in Claude Code or Codex, outside T3 Code, use that runtime's native orchestration and sub-agent tools.
+- Start work on another machine (a linked T3 environment from `t3_environment_links`) as a new top-level thread there: `t3_thread_launch` with that machine's `environmentId`. Never route it to that machine as a sub-agent or delegated child (`delegate_task`). To continue the current thread on another machine, use `t3_thread_handoff`.
 
 ## Roles
 
