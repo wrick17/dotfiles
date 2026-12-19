@@ -3,7 +3,7 @@
 # Target, first found: the command's own target (-R/--repo, --owner, the repo or
 # URL argument of repo/pr/issue, the gh api endpoint, search qualifiers), then
 # GH_REPO, then the remote gh itself would pick, else none.
-# Owner wrick17 or the `personal` SSH alias uses wrick17; everything else,
+# Owner wrick17 or the `github.com-personal` (or older `personal`) SSH alias uses wrick17; everything else,
 # including no target, uses pratyush-poddar_seq.
 # Sets GH_TOKEN for this call only. Never switches the active account or saves a token.
 # GH_SHIM_PRINT_LOGIN=1 prints the chosen login and exits (for check.mjs).
@@ -93,7 +93,7 @@ target=$(printf %s "$target" | tr '[:upper:]' '[:lower:]')
 
 owner=${target#*github.com[:/]}
 case $target in
-  *@personal:*|personal:*|*@personal/*) login=wrick17 ;;
+  *@github.com-personal:*|github.com-personal:*|*@github.com-personal/*|*@personal:*|personal:*|*@personal/*) login=wrick17 ;;
   *) case ${owner%%/*} in wrick17) login=wrick17 ;; *) login=pratyush-poddar_seq ;; esac ;;
 esac
 if [ -n "$GH_SHIM_PRINT_LOGIN" ]; then echo "$login"; exit 0; fi

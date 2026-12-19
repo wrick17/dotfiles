@@ -30,10 +30,12 @@ try {
   };
   const workRepo = repo('work', [['origin', 'git@github.com:Sequoia-Engineering/example.git']]);
   const forkRepo = repo('fork', [
-    ['origin', 'git@personal:wrick17/example.git'],
+    ['origin', 'git@github.com-personal:wrick17/example.git'],
     ['upstream', 'git@github.com:Sequoia-Engineering/example.git'],
   ]);
   run('git', ['-C', forkRepo, 'config', 'remote.upstream.gh-resolved', 'base']);
+  const aliasRepo = repo('alias', [['origin', 'git@github.com-personal:ppixu/example.git']]);
+  const legacyRepo = repo('legacy', [['origin', 'git@personal:ppixu/example.git']]);
   const outside = join(scratch, 'outside');
   mkdirSync(outside);
   const workToken = run('/opt/homebrew/bin/gh', ['auth', 'token', '--hostname', 'github.com', '--user', WORK]);
@@ -60,6 +62,8 @@ try {
   const resolve = [
     ['--body URL in work repo', workRepo, {}, ['pr', 'create', '--body', 'https://github.com/wrick17/dotfiles'], WORK],
     ['gh-resolved upstream beats personal origin', forkRepo, {}, ['run', 'list'], WORK],
+    ['github.com-personal alias, other owner', aliasRepo, {}, ['api', 'user'], PERSONAL],
+    ['older personal alias, other owner', legacyRepo, {}, ['api', 'user'], PERSONAL],
     ['GH_REPO=work with repos/wrick17 endpoint', outside, { GH_REPO: 'Sequoia-Engineering/example' }, ['api', 'repos/wrick17/dotfiles'], PERSONAL],
     ['GH_REPO=personal outside', outside, { GH_REPO: 'wrick17/dotfiles' }, ['api', 'user'], PERSONAL],
     ['-R is case-insensitive', outside, {}, ['pr', 'list', '-R', 'WRICK17/dotfiles'], PERSONAL],
