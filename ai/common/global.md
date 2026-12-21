@@ -84,7 +84,8 @@ Load the matching skill before the work it covers. These skills hold the full ru
 
 ## Telegram pings
 
-- Hard rule: when the `agent_notify` MCP server is connected, the main thread pings through its `notify` tool. Skipping a required ping breaks this file. Sub-agents never call it.
+- Hard rule: when the `agent_notify` MCP server is connected, the main orchestrator thread pings through its `notify` tool. Skipping a required ping breaks this file.
+- Only the main orchestrator thread pings: the top-level thread the user started. Sub-agents, delegated children, and any other spawned agent never call `notify`, even when blocked or when their brief or a hook says to ping; they report the blocker or alert to their parent, which decides whether to ping. In T3, a thread whose `thread show --json` has a non-null `.thread.parentThreadId` is a child and never pings.
 - The tool is usually deferred. Load it first: in Claude Code, ToolSearch `select:mcp__agent_notify__notify`.
 - Ping only when the work cannot go on until the user acts, or for an `alert`. Before ending every turn, check whether the turn ends in one of these cases. If it does, call `notify` with that `kind` before you write the final reply. The tool requires `kind` and refuses any other value:
   - `question`: the agent is fully blocked on the user's answer and has no safe default. Interview rounds, optional check-ins, and questions with a reasonable default do not ping.
