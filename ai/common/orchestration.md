@@ -8,6 +8,11 @@ Load the `delegation` skill before delegating work, spawning or messaging a sub-
 - In a session run directly in Claude Code or Codex, outside T3 Code, use that runtime's native orchestration and sub-agent tools.
 - Start work on another machine (a linked T3 environment from `t3_environment_links`) as a new top-level thread there: `t3_thread_launch` with that machine's `environmentId`. Never route it to that machine as a sub-agent or delegated child (`delegate_task`). To continue the current thread on another machine, use `t3_thread_handoff`.
 
+## Cross-project work
+
+- In a T3 Code session, a thread changes files only in its own T3 project. When the work needs changes in another T3 project, start a new top-level thread in that project with `t3_thread_launch` and its `projectId` (from `t3_project_list`), and let that thread do the work there. Brief it with the goal, the links of the related threads, which part each thread owns, and how the combined change will be tested.
+- Threads that work on one task act as one team. Each thread knows the other threads' links, which part each one owns, and how the combined change is tested and delivered. Use `t3_thread_send` to tell the related threads when you start or finish your part, change a shared contract, interface, or test plan, or hit a blocker that affects them. The thread that launched the others coordinates the combined test and delivery.
+
 ## Roles
 
 - Size every task into one of two tiers before acting. Memory and journal rules apply in both tiers.
