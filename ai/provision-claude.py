@@ -186,12 +186,15 @@ def provision(config, profile, default_model, refresh=False, agent_memory=None):
         write(hook, localize((AI / "work/claude-session-rules.sh").read_text()))
         hook.chmod(0o755)
         register("SessionStart", "claude-session-rules.sh", "CLAUDE_CONFIG_DIR=" + shlex.quote(str(config)) + " bash " + shlex.quote(str(hook)), 10)
+        # Heavy jobs from all agents share one machine-wide limit.
+        register("PreToolUse", "common/heavy", shlex.quote(str(AI / "common/heavy")) + " --hook", 5, matcher="Bash|Monitor")
+    else:
+        # The limit is for work setups only; an earlier version registered it for every profile.
+        pre[:] = [group for group in pre if not any("common/heavy" in h.get("command", "") for h in group.get("hooks", []))]
     # Runs the repo script, not a snapshot, so script edits arrive with a pull.
     temp = "bash " + shlex.quote(str(AI / "common/session-temp.sh")) + " claude"
     # Async: the start hook prints nothing and its process launch is slow during Claude startup, so it must not delay the session.
     register("SessionStart", "session-temp.sh", temp, 30, **{"async": True})
-    # Heavy jobs from all agents share one machine-wide limit.
-    register("PreToolUse", "common/heavy", shlex.quote(str(AI / "common/heavy")) + " --hook", 5, matcher="Bash|Monitor")
     if "SessionEnd" in hooks:
         kept = []
         for group in hooks["SessionEnd"]:

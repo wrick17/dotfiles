@@ -11,18 +11,6 @@
         ]
       }
     ],
-    "PreToolUse": [
-      {
-        "matcher": "^Bash$",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "\"$HOME/dotfiles/ai/common/heavy\" --hook",
-            "timeout": 5
-          }
-        ]
-      }
-    ],
     "PostToolUse": [
       {
         "matcher": "^mcp__t3.code__(delegate_task|task_status|t3_thread_wait|t3_background_wait)$",

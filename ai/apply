@@ -83,13 +83,17 @@ def read_accounts():
     return accounts
 
 
-def link_codex_hooks():
+def link_codex_hooks(work):
     home = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
     if not home.is_dir():
         return "Codex: not installed, skipped"
-    link, source = home / "hooks.json", AI / "common/codex.hooks.json"
+    # The work file adds the limit on heavy jobs, so a setup that changes profile moves to the other file.
+    shared, limited = AI / "common/codex.hooks.json", AI / "work/codex.hooks.json"
+    link, source, other = home / "hooks.json", *((limited, shared) if work else (shared, limited))
     if link.is_symlink() and link.resolve() == source.resolve():
         return "Codex: hooks already linked"
+    if link.is_symlink() and link.resolve() == other.resolve():
+        link.unlink()
     if link.exists() or link.is_symlink():
         return f"Warning: {link} is not a link to {source}; merge that file's entries into it by hand"
     link.symlink_to(source)
@@ -361,7 +365,7 @@ def main():
             print(f"Error: provisioning {config} failed: {error}", file=sys.stderr)
             failed.append(config)
 
-    print(link_codex_hooks())
+    print(link_codex_hooks(any(profile == "work" for _, profile, _ in accounts)))
 
     synced = True
     if hook:

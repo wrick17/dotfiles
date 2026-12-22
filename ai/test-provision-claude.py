@@ -147,6 +147,7 @@ class ProvisionTest(unittest.TestCase):
                 self.assertNotIn("SessionEnd", hooks)
                 hooks["SessionEnd"] = [{"hooks": [legacy]}]
                 if config == personal:
+                    hooks["PreToolUse"].append({"matcher": "Bash|Monitor", "hooks": [{"type": "command", "command": str(ai / "common/heavy") + " --hook", "timeout": 5}]})
                     hooks["SessionEnd"].append({"matcher": "logout", "hooks": [legacy, unrelated]})
                     # An entry from before the flag existed gains it on the next run.
                     hooks["SessionStart"][0]["hooks"][0].pop("async")
@@ -157,7 +158,8 @@ class ProvisionTest(unittest.TestCase):
                 entries = [h for g in hooks["SessionStart"] for h in g["hooks"] if "session-temp.sh" in h["command"]]
                 self.assertEqual(entries, [{**legacy, "async": True}])
                 self.assertEqual([g for g in hooks["PreToolUse"] if "common/heavy" in g["hooks"][0]["command"]],
-                                 [{"matcher": "Bash|Monitor", "hooks": [{"type": "command", "command": str(ai / "common/heavy") + " --hook", "timeout": 5}]}])
+                                 [{"matcher": "Bash|Monitor", "hooks": [{"type": "command", "command": str(ai / "common/heavy") + " --hook", "timeout": 5}]}] if config == work else [])
+                self.assertIn("rtk hook claude", [h["command"] for g in hooks["PreToolUse"] for h in g["hooks"]])
                 if config == personal:
                     self.assertEqual(hooks["SessionEnd"], [{"matcher": "logout", "hooks": [unrelated]}])
                 else:
@@ -178,6 +180,22 @@ class ProvisionTest(unittest.TestCase):
             self.assertEqual(run("--account", str(personal), "personal", "opus"), 0)
             self.assertEqual((root / "config/ai-accounts").read_text().split(), [str(personal), "personal", "opus"])
 
+
+    def test_codex_hooks_follow_the_profile(self):
+        ai = Path(__file__).resolve().parent
+        shared, limited = (json.loads((ai / name / "codex.hooks.json").read_text())["hooks"] for name in ("common", "work"))
+        self.assertIn("common/heavy", json.dumps(limited.pop("PreToolUse")))
+        self.assertEqual(limited, shared)  # the two files differ only in the limit on heavy jobs
+        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, {"CODEX_HOME": folder}):
+            link = Path(folder) / "hooks.json"
+            link.symlink_to(ai / "common/codex.hooks.json")
+            for work, name in ((True, "work"), (True, "work"), (False, "common")):
+                apply.link_codex_hooks(work)
+                self.assertEqual(link.resolve(), ai / name / "codex.hooks.json")
+            link.unlink()
+            link.write_text("{}")
+            self.assertTrue(apply.link_codex_hooks(True).startswith("Warning:"))
+            self.assertEqual(link.read_text(), "{}")
 
     def test_agent_memory_hooks_replace_legacy_and_keep_foreign(self):
         with tempfile.TemporaryDirectory() as folder:
