@@ -64,7 +64,7 @@ Each run does the following:
 
 - Installs or updates the Agent Memory client (see below).
 - Runs `ai/provision-claude.py` for every saved account.
-- Links `~/.codex/hooks.json` to `ai/work/codex.hooks.json` when a saved account uses the work profile, or else to `ai/common/codex.hooks.json`. The work file adds the limit on heavy jobs. It does this when `~/.codex` exists and the file is missing or links to the other of the two. If a different `hooks.json` is already there, it leaves the file alone and prints a warning; merge the entries from the file named there into it by hand.
+- Links `~/.codex/hooks.json` to `ai/common/codex.hooks.json` when `~/.codex` exists and the file is missing. If a different `hooks.json` is already there, it leaves the file alone and prints a warning; merge the entries from `ai/common/codex.hooks.json` into it by hand.
 - Sets this repo's `core.hooksPath` to `ai/git-hooks` (see below).
 - Prints a short summary, and exits non-zero if any step failed.
 
@@ -98,11 +98,14 @@ Claude Code reloads hooks from `settings.json` while it runs. Codex loads hooks 
 
 Both runtimes run `ai/common/session-temp.sh` only at `SessionStart`. The temp folder survives across turns of the same session. The `SessionStart` sweep removes a folder only when its owner process is gone and the folder has been idle for at least 7 days. Claude accounts call the script by its absolute path in this repo, so script edits arrive with a pull. The Codex entry uses `"$HOME/dotfiles/..."`, which the shell expands, so the repo must live at `~/dotfiles`.
 
-In work setups only, both runtimes also run `~/.local/bin/heavy --hook` before every shell command. It refuses common heavy commands (test runs, builds, type checks, and parallel fan-outs) unless they go through `heavy`, which starts each job when the machine has room. System Controller (`~/Projects/personal/system-controller`) provides `heavy`, its hook and the local service that decides; see its `docs/design.md`. Without System Controller the hook does nothing. This repo keeps only the rule (Machine load in `ai/work/instructions.md`) and the hook registration. OpenCode has no hook and only gets the written rule.
+System Controller (`~/Projects/personal/system-controller`) is optional on each machine. It decides when heavy agent jobs may start, and its install creates `~/.local/bin/heavy`. This repo holds only the rule (Machine load in `ai/common/global.md`) and the hook registration, for every profile, and never installs it.
+
+- **Installed:** both runtimes run `heavy --hook` before every shell command. It refuses common heavy commands (test runs, builds, type checks, and parallel fan-outs) that skip `heavy`. OpenCode has no hook and only gets the written rule.
+- **Not installed, or uninstalled:** the hook allows every command, and the rule tells agents to run jobs directly.
 
 Claude Code accounts have independent user settings, skills, and hooks. Each account's `CLAUDE.md` imports the shared rules from `ai/<profile>/claude.md` directly, so rule edits in this repo apply to every account. After the first apply, edit each account's local settings and skills as needed.
 
-The provisioning helper points `CLAUDE.md` at the shared rules and removes rule snapshots left by older runs. It materializes skill symlinks, including nested symlinks, rewrites shared skill paths to account-local copies, and registers the session hooks: the work rules and heavy-job hooks for work profiles, and the session temp hook for every profile. Reruns update those entries in place instead of adding copies. Existing settings and model choices are preserved; `--default-model` only seeds a missing choice. Changed files are backed up under `~/.local/state/claude-account-backups/` with private permissions. It leaves authentication, sessions, plugins, and caches alone. Reruns preserve account edits and do not relink skill snapshots to shared sources. Upstream skill updates require a deliberate edit to each account's local snapshot. Check the helper with `rtk proxy python3 ai/test-provision-claude.py`.
+The provisioning helper points `CLAUDE.md` at the shared rules and removes rule snapshots left by older runs. It materializes skill symlinks, including nested symlinks, rewrites shared skill paths to account-local copies, and registers the session hooks: the work rules hook for work profiles, and the session temp and heavy-job hooks for every profile. Reruns update those entries in place instead of adding copies. Existing settings and model choices are preserved; `--default-model` only seeds a missing choice. Changed files are backed up under `~/.local/state/claude-account-backups/` with private permissions. It leaves authentication, sessions, plugins, and caches alone. Reruns preserve account edits and do not relink skill snapshots to shared sources. Upstream skill updates require a deliberate edit to each account's local snapshot. Check the helper with `rtk proxy python3 ai/test-provision-claude.py`.
 
 After sourcing `~/.zshrc` in a fresh terminal:
 
@@ -148,7 +151,6 @@ ai/
     agents.md
     claude.md
   work/
-    codex.hooks.json   # the shared Codex hooks plus the heavy-job limit
     instructions.md
     agents.md
     claude.md
@@ -264,12 +266,14 @@ codex mcp add agent_notify --url https://notify.wrick17.com/mcp
 codex mcp login agent_notify
 ```
 
-On a work Mac that runs System Controller, add its server too. It needs no sign-in. Leave it out on other machines:
+On a machine where you installed System Controller, add its server too. It needs no sign-in:
 
 ```sh
 CLAUDE_CONFIG_DIR="$HOME/.claude" claude mcp add --scope user --transport http system_controller http://127.0.0.1:47114/mcp   # repeat for each account directory
 codex mcp add system_controller --url http://127.0.0.1:47114/mcp
 ```
+
+After an uninstall, run `claude mcp remove --scope user system_controller` for each account directory and `codex mcp remove system_controller`.
 
 The `browse` server drives the user's Helium or Chrome through the browse extension. Install it once per machine, then pair the extension in each browser:
 

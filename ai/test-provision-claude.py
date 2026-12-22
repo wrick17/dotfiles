@@ -140,19 +140,16 @@ class ProvisionTest(unittest.TestCase):
             command = "bash " + str(ai / "common/session-temp.sh") + " claude"
             legacy = {"type": "command", "command": command, "timeout": 30}
             unrelated = {"type": "command", "command": "echo unrelated", "timeout": 7}
-            old_heavy = {"type": "command", "command": str(ai / "common/heavy") + " --hook", "timeout": 5}
-            new_heavy = json.loads((Path(__file__).parent / "work/codex.hooks.json").read_text())["hooks"]["PreToolUse"][0]["hooks"][0]
+            heavy = json.loads((Path(__file__).parent / "common/codex.hooks.json").read_text())["hooks"]["PreToolUse"][0]["hooks"][0]
             for config in (work, personal):
                 settings_path = config / "settings.json"
                 settings = json.loads(settings_path.read_text())
                 hooks = settings["hooks"]
                 self.assertNotIn("SessionEnd", hooks)
                 hooks["SessionEnd"] = [{"hooks": [legacy]}]
-                if config == work:  # an entry from when heavy lived in this repo moves to the new command
-                    hooks["PreToolUse"][1]["hooks"][0].update(old_heavy)
+                # An entry from when heavy lived in this repo moves to the new command.
+                hooks["PreToolUse"][1]["hooks"][0]["command"] = str(ai / "common/heavy") + " --hook"
                 if config == personal:
-                    hooks["PreToolUse"].append({"matcher": "Bash|Monitor", "hooks": [old_heavy]})
-                    hooks["PreToolUse"].append({"matcher": "Bash", "hooks": [hooks["PreToolUse"][-1]["hooks"][0], unrelated]})
                     hooks["SessionEnd"].append({"matcher": "logout", "hooks": [legacy, unrelated]})
                     # An entry from before the flag existed gains it on the next run.
                     hooks["SessionStart"][0]["hooks"][0].pop("async")
@@ -163,10 +160,7 @@ class ProvisionTest(unittest.TestCase):
                 entries = [h for g in hooks["SessionStart"] for h in g["hooks"] if "session-temp.sh" in h["command"]]
                 self.assertEqual(entries, [{**legacy, "async": True}])
                 self.assertEqual([g for g in hooks["PreToolUse"] if "/heavy" in g["hooks"][0]["command"]],
-                                 [{"matcher": "Bash|Monitor", "hooks": [new_heavy]}] if config == work else [])
-                self.assertIn("rtk hook claude", [h["command"] for g in hooks["PreToolUse"] for h in g["hooks"]])
-                if config == personal:
-                    self.assertEqual(hooks["PreToolUse"][1:], [{"matcher": "Bash", "hooks": [unrelated]}])
+                                 [{"matcher": "Bash|Monitor", "hooks": [heavy]}])  # the same command as in Codex
                 if config == personal:
                     self.assertEqual(hooks["SessionEnd"], [{"matcher": "logout", "hooks": [unrelated]}])
                 else:
@@ -188,30 +182,20 @@ class ProvisionTest(unittest.TestCase):
             self.assertEqual((root / "config/ai-accounts").read_text().split(), [str(personal), "personal", "opus"])
 
 
-    def test_codex_hooks_follow_the_profile(self):
-        ai = Path(__file__).resolve().parent
-        shared, limited = (json.loads((ai / name / "codex.hooks.json").read_text())["hooks"] for name in ("common", "work"))
-        command = limited.pop("PreToolUse")[0]["hooks"][0]["command"]
-        self.assertEqual(limited, shared)  # the two files differ only in the limit on heavy jobs
-        with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ, {"CODEX_HOME": folder}):
-            link = Path(folder) / "hooks.json"
-            link.symlink_to(ai / "common/codex.hooks.json")
-            for work, name in ((True, "work"), (True, "work"), (False, "common")):
-                apply.link_codex_hooks(work)
-                self.assertEqual(link.resolve(), ai / name / "codex.hooks.json")
-            link.unlink()
-            link.write_text("{}")
-            self.assertTrue(apply.link_codex_hooks(True).startswith("Warning:"))
-            self.assertEqual(link.read_text(), "{}")
-            # The hook must not block or print anything while System Controller is not installed.
+    def test_heavy_hook_acts_only_where_system_controller_is_installed(self):
+        command = json.loads((Path(__file__).parent / "common/codex.hooks.json").read_text())["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
+        with tempfile.TemporaryDirectory() as folder:
             run = lambda: subprocess.run(["sh", "-c", command], env={**os.environ, "HOME": folder}, capture_output=True, text=True)
-            result = run()
-            self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "", ""))
             heavy = Path(folder) / ".local/bin/heavy"
             heavy.parent.mkdir(parents=True)
-            heavy.write_text('#!/bin/sh\nprintf "%s|" "$@"\n')
-            heavy.chmod(0o755)
-            self.assertEqual(run().stdout, "--hook|")
+            for installed in (False, True, False):
+                if installed:
+                    heavy.write_text('#!/bin/sh\nprintf "%s|" "$@"\n')
+                    heavy.chmod(0o755)
+                else:
+                    heavy.unlink(missing_ok=True)
+                result = run()
+                self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "--hook|" if installed else "", ""))
 
     def test_agent_memory_hooks_replace_legacy_and_keep_foreign(self):
         with tempfile.TemporaryDirectory() as folder:

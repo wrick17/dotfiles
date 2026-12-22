@@ -186,22 +186,13 @@ def provision(config, profile, default_model, refresh=False, agent_memory=None):
         write(hook, localize((AI / "work/claude-session-rules.sh").read_text()))
         hook.chmod(0o755)
         register("SessionStart", "claude-session-rules.sh", "CLAUDE_CONFIG_DIR=" + shlex.quote(str(config)) + " bash " + shlex.quote(str(hook)), 10)
-        # System Controller installs heavy, the machine-wide limit on heavy jobs. Without it the hook does nothing.
-        # The marker also matches the entry from when heavy lived in this repo.
-        register("PreToolUse", "/heavy", '[ ! -x "$HOME/.local/bin/heavy" ] || exec "$HOME/.local/bin/heavy" --hook', 5, matcher="Bash|Monitor")
-    else:
-        # The limit is for work setups only; an earlier version registered it for every profile.
-        for group in list(pre):
-            items = group.get("hooks", [])
-            others = [h for h in items if "/heavy" not in h.get("command", "")]
-            if len(others) < len(items):
-                group["hooks"] = others
-                if not others:
-                    pre.remove(group)
     # Runs the repo script, not a snapshot, so script edits arrive with a pull.
     temp = "bash " + shlex.quote(str(AI / "common/session-temp.sh")) + " claude"
     # Async: the start hook prints nothing and its process launch is slow during Claude startup, so it must not delay the session.
     register("SessionStart", "session-temp.sh", temp, 30, **{"async": True})
+    # heavy limits heavy jobs machine-wide. It comes with System Controller, which is optional; without it the hook does nothing.
+    # The marker also matches the entry from when heavy lived in this repo.
+    register("PreToolUse", "/heavy", '[ ! -x "$HOME/.local/bin/heavy" ] || exec "$HOME/.local/bin/heavy" --hook', 5, matcher="Bash|Monitor")
     if "SessionEnd" in hooks:
         kept = []
         for group in hooks["SessionEnd"]:
