@@ -98,7 +98,7 @@ Claude Code reloads hooks from `settings.json` while it runs. Codex loads hooks 
 
 Both runtimes run `ai/common/session-temp.sh` only at `SessionStart`. The temp folder survives across turns of the same session. The `SessionStart` sweep removes a folder only when its owner process is gone and the folder has been idle for at least 7 days. Claude accounts call the script by its absolute path in this repo, so script edits arrive with a pull. The Codex entry uses `"$HOME/dotfiles/..."`, which the shell expands, so the repo must live at `~/dotfiles`.
 
-System Controller (`~/Projects/personal/system-controller`) is optional on each machine. It decides when heavy agent jobs may start, and its install creates `~/.local/bin/heavy`. This repo holds only the rule (Machine load in `ai/common/global.md`) and the hook registration, for every profile, and never installs it.
+[System Controller](https://github.com/wrick17/system-controller) is optional on each machine. It decides when heavy agent jobs may start, and its install creates `~/.local/bin/heavy`. This repo holds only the rule (Machine load in `ai/common/global.md`) and the hook registration, for every profile, and never installs it.
 
 - **Installed:** both runtimes run `heavy --hook` before every shell command. It refuses common heavy commands (test runs, builds, type checks, and parallel fan-outs) that skip `heavy`. OpenCode has no hook and only gets the written rule.
 - **Not installed, or uninstalled:** the hook allows every command, and the rule tells agents to run jobs directly.
