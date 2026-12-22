@@ -98,12 +98,7 @@ Claude Code reloads hooks from `settings.json` while it runs. Codex loads hooks 
 
 Both runtimes run `ai/common/session-temp.sh` only at `SessionStart`. The temp folder survives across turns of the same session. The `SessionStart` sweep removes a folder only when its owner process is gone and the folder has been idle for at least 7 days. Claude accounts call the script by its absolute path in this repo, so script edits arrive with a pull. The Codex entry uses `"$HOME/dotfiles/..."`, which the shell expands, so the repo must live at `~/dotfiles`.
 
-In work setups only, both runtimes also run `ai/common/heavy --hook` before every shell command. The matching rule is Machine load in `ai/work/instructions.md`. It refuses common heavy commands (test runs, builds, type checks, and parallel fan-outs) unless they go through `ai/common/heavy`, which runs them at low priority when their turn comes:
-
-- **With System Controller** (`~/Projects/personal/system-controller`, a local service on `127.0.0.1:47114`), the service decides by free CPU and memory. Its `docs/design.md` holds the contract.
-- **Without it**, all agents of this user share two slots. One job can always run; the second starts only while the 1-minute load is below the core count, and none starts while macOS reports critical memory pressure. `heavy` uses the slots at once when the connection is refused, and after three failed requests in a row otherwise.
-
-A job waits 1 minute for its turn, or `--wait MINUTES`. Exit 75 means it never started. Exit 76 means it was stopped because critical memory pressure lasted. The hook matches command text, so it is a guardrail: a script that starts many processes under an unknown name passes, and so does any command if the hook itself fails. It does not cover OpenCode, which only gets the written rule. Check it with `rtk proxy python3 ai/common/test-heavy.py`; the test uses sleeps, faked load and a fake service.
+In work setups only, both runtimes also run `~/.local/bin/heavy --hook` before every shell command. It refuses common heavy commands (test runs, builds, type checks, and parallel fan-outs) unless they go through `heavy`, which starts each job when the machine has room. System Controller (`~/Projects/personal/system-controller`) provides `heavy`, its hook and the local service that decides; see its `docs/design.md`. Without System Controller the hook does nothing. This repo keeps only the rule (Machine load in `ai/work/instructions.md`) and the hook registration. OpenCode has no hook and only gets the written rule.
 
 Claude Code accounts have independent user settings, skills, and hooks. Each account's `CLAUDE.md` imports the shared rules from `ai/<profile>/claude.md` directly, so rule edits in this repo apply to every account. After the first apply, edit each account's local settings and skills as needed.
 
@@ -148,7 +143,6 @@ ai/
   common/
     codex.hooks.json
     session-temp.sh
-    heavy          # machine-wide limit on heavy agent jobs, for work setups only
     global.md
     orchestration.md
     agents.md
@@ -270,7 +264,7 @@ codex mcp add agent_notify --url https://notify.wrick17.com/mcp
 codex mcp login agent_notify
 ```
 
-On a work Mac that runs System Controller, add its server too. It needs no sign-in. Leave it out on other machines; on other work machines, `heavy` works without it:
+On a work Mac that runs System Controller, add its server too. It needs no sign-in. Leave it out on other machines:
 
 ```sh
 CLAUDE_CONFIG_DIR="$HOME/.claude" claude mcp add --scope user --transport http system_controller http://127.0.0.1:47114/mcp   # repeat for each account directory

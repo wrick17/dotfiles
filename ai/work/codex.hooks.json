@@ -17,7 +17,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"$HOME/dotfiles/ai/common/heavy\" --hook",
+            "command": "[ ! -x \"$HOME/.local/bin/heavy\" ] || exec \"$HOME/.local/bin/heavy\" --hook",
             "timeout": 5
           }
         ]

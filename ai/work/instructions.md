@@ -20,7 +20,7 @@
 
 All agents on this machine share its CPU and memory, so your heavy jobs add to theirs.
 
-- Run every heavy job through `~/dotfiles/ai/common/heavy`: test runs, builds, type checks, benchmarks, stress or fuzz loops, and any script that starts many processes. It starts the job when the machine has room; `heavy <<'EOF'` takes a whole shell script.
+- Run every heavy job through `~/.local/bin/heavy`: test runs, builds, type checks, benchmarks, stress or fuzz loops, and any script that starts many processes. It starts the job when the machine has room; `heavy <<'EOF'` takes a whole shell script. If that file is missing, System Controller is not installed here, so run the job directly.
 - Run it in the background with `--wait 60` when you can. By default it waits 1 minute for its turn. Exit 75 with `heavy: NOT RUN` means the command never started: ignore any older output and run it again. Exit 76 means it was stopped for memory: run it with fewer workers.
 - Give `--cpu`, `--memory` (GB) and `--minutes` when you know what a job needs. Otherwise the last runs of the same command decide.
 - Add `--note "why"`: one short line, free of secrets, that says why you need the job. Other agents read it to judge their own priority.

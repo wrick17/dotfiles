@@ -186,13 +186,14 @@ def provision(config, profile, default_model, refresh=False, agent_memory=None):
         write(hook, localize((AI / "work/claude-session-rules.sh").read_text()))
         hook.chmod(0o755)
         register("SessionStart", "claude-session-rules.sh", "CLAUDE_CONFIG_DIR=" + shlex.quote(str(config)) + " bash " + shlex.quote(str(hook)), 10)
-        # Heavy jobs from all agents share one machine-wide limit.
-        register("PreToolUse", "common/heavy", shlex.quote(str(AI / "common/heavy")) + " --hook", 5, matcher="Bash|Monitor")
+        # System Controller installs heavy, the machine-wide limit on heavy jobs. Without it the hook does nothing.
+        # The marker also matches the entry from when heavy lived in this repo.
+        register("PreToolUse", "/heavy", '[ ! -x "$HOME/.local/bin/heavy" ] || exec "$HOME/.local/bin/heavy" --hook', 5, matcher="Bash|Monitor")
     else:
         # The limit is for work setups only; an earlier version registered it for every profile.
         for group in list(pre):
             items = group.get("hooks", [])
-            others = [h for h in items if "common/heavy" not in h.get("command", "")]
+            others = [h for h in items if "/heavy" not in h.get("command", "")]
             if len(others) < len(items):
                 group["hooks"] = others
                 if not others:
