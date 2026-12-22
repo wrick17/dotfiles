@@ -150,7 +150,7 @@ class HeavyTest(unittest.TestCase):
         self.assertEqual(run("--wait", "5", "--cpu", "2", "--", "sh", "-c", "echo $0 $1", "--wait", "x").stdout, "--wait x\n")
         self.assertEqual(run("printf", "%s ", "--cpu", "--", "y").stdout, "--cpu -- y ")
         self.assertEqual(run("--minutes", "3", input="echo script\n").stdout, "script\n")
-        for bad in (["--nope", "true"], ["--cpu", "0", "true"], ["--wait", "nan", "true"], ["--high", " ", "true"], ["--reservation", "x", "true"], []):
+        for bad in (["--nope", "true"], ["--cpu", "0", "true"], ["--wait", "nan", "true"], ["--reservation", "x", "true"], []):
             with self.subTest(bad):
                 result = run(*bad, input="")
                 self.assertEqual((result.returncode, result.stdout), (2, ""))
@@ -182,16 +182,18 @@ class HeavyTest(unittest.TestCase):
         def reply(path, body, earlier):
             if path == "/claim" and earlier < 3:
                 return 200, {"state": "wait", "ticket": 12, "ahead": 2, "why": "needs 4 cores, 1.5 free", "next_free_s": 240,
-                             "running": ["claude bun test in ~/x, 3m of about 7m"]}
+                             "running": ["#9 claude bun test in ~/x. Note: release build"], "waiting": ["#11 codex tsc in ~/y, high. Note: demo"]}
             return 200, {"state": "run"}
 
         service = self.service(reply)
         self.env |= {"http_proxy": NO_SERVICE, "HTTP_PROXY": NO_SERVICE, "T3CODE_THREAD_ID": "thread-1", "CLAUDECODE": "1", "CODEX_THREAD_ID": "c"}
         script = "cat $AGENT_HEAVY_DIR/0; echo secret-word >&2; exit 7\n"
-        job = self.start("--cpu", "2", "--memory", "1.5", "--minutes", "3", "--high", "user waits", "--reservation", "9", stdin=subprocess.PIPE, cwd=self.dir)
+        job = self.start("--cpu", "2", "--memory", "1.5", "--minutes", "3", "--high", "--note", " user waits ", "--reservation", "9", stdin=subprocess.PIPE, cwd=self.dir)
         out, err = job.communicate(script, timeout=20)
         self.assertEqual(job.returncode, 7)
-        self.assertIn("needs 4 cores, 1.5 free. Ahead of it: 2. Next running job should end in about 4m.\n  claude bun test in ~/x", err)
+        self.assertIn("needs 4 cores, 1.5 free. Ahead of it: 2. Next running job should end in about 4m.\n"
+                      "  Running:\n    #9 claude bun test in ~/x. Note: release build\n"
+                      "  Waiting ahead of it:\n    #11 codex tsc in ~/y, high. Note: demo\n", err)
         # The job also holds a slot lock, which names only the program.
         self.assertRegex(out, rf"^pid {job.pid} since \S+ in \S+: sh$")
         claims = service.bodies("/claim")
@@ -200,15 +202,16 @@ class HeavyTest(unittest.TestCase):
         claim = claims[0]
         self.assertEqual({k: v for k, v in claim.items() if k != "id"}, {
             "pid": job.pid, "folder": os.path.realpath(self.dir), "text": script.strip(), "digest": hashlib.sha256(script.strip().encode()).hexdigest(),
-            "agent": "codex", "thread": "thread-1", "cpu": 2, "memory_gb": 1.5, "minutes": 3, "high_reason": "user waits", "reservation": 9, "running": False})
+            "agent": "codex", "thread": "thread-1", "cpu": 2, "memory_gb": 1.5, "minutes": 3, "high": True, "note": "user waits", "reservation": 9, "running": False})
         self.assertEqual(service.bodies("/end"), [{"id": claim["id"], "code": 7}])
 
     def test_long_commands_keep_the_request_small(self):
         service = self.service(lambda path, body, earlier: (200, {"state": "run"}))
         script = "true " + "x" * 300_000
-        job = self.start(stdin=subprocess.PIPE)
+        job = self.start("--note", "n" * 300_000, stdin=subprocess.PIPE)
         job.communicate(script, timeout=20)
         claim = service.bodies("/claim")[0]
+        self.assertEqual((claim["high"], len(claim["note"])), (False, 1000))
         self.assertEqual((len(claim["text"]), claim["digest"]), (10_000, hashlib.sha256(script.encode()).hexdigest()))
 
     def test_jobs_that_never_start(self):
