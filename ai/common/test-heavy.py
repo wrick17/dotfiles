@@ -260,6 +260,39 @@ heavy.ask = ask
 """
         self.assertEqual(self.finish(self.start("echo", "job", fake=fake))[:2], (0, "ask\nask\nask\njob\n"))
 
+    def test_malformed_replies_count_as_failures(self):
+        for extra in ({"running": 1}, {"waiting": "text"}):
+            with self.subTest(extra):
+                service = self.service(lambda path, body, earlier: (200, {"state": "wait", **extra}))
+                self.assertEqual(self.finish(self.start("echo", "job"))[:2], (0, "job\n"))
+                self.assertGreaterEqual(len(service.bodies("/claim")), 3)
+
+    def test_exit_codes_of_the_command_are_not_mistaken_for_ours(self):
+        service = self.service(lambda path, body, earlier: (200, {"state": "run"}))
+        for code in (75, 76):
+            result, _, err = self.finish(self.start(f"exit {code}"))
+            self.assertEqual(result, 1)
+            self.assertIn(f"itself exited {code}", err)
+            self.assertNotIn("NOT RUN", err)
+        self.assertEqual([body["code"] for body in service.bodies("/end")], [1, 1])
+
+    def test_lock_files_never_show_a_raw_command(self):
+        self.hold_slots()
+        good = "pid 1 since 12:00:00 in /x y: bun"
+        for text, shown in ((good, True), ("pid 1 since 12:00:00 in /x: bun test --token secret", False),
+                            ("pid 1 since 12:00:00 in /x: sh -c 'curl -H Auth: secret", False), ("pid 1 since 12:00:00 in /\x1b[2Jsecret: bun", False)):
+            with self.subTest(text):
+                (self.dir / "0").write_text(text)
+                code, _, err = self.finish(self.start("--wait", "0.005", "true"))
+                self.assertEqual(code, 75)
+                self.assertEqual(good in err, shown)
+                self.assertNotIn("secret", err)
+        folder = self.dir / "a\x1b\nb"
+        folder.mkdir()
+        self.env["SYSTEM_CONTROLLER_URL"] = self.service(lambda path, body, earlier: (200, {"state": "run"})).url
+        self.env["AGENT_HEAVY_DIR"] = str(self.dir / "free")
+        self.assertRegex(self.finish(self.start("cat $AGENT_HEAVY_DIR/0", cwd=folder))[1], r"/a\?\?b: sh$")
+
     def test_waiting_on_slots_returns_to_the_service(self):
         self.hold_slots()
         service = self.service(lambda path, body, earlier: (500, {}) if earlier < 6 else (200, {"state": "run"}))
@@ -333,6 +366,12 @@ heavy.supervise, heavy.memory_critical = start, critical
     def test_service_picks_the_job_to_stop(self):
         service = self.service(lambda path, body, earlier: (200, {"stop": earlier >= 12}) if path == "/yield" else (200, {"state": "run"}))
         self.stopped_after(15)  # asked from the third check on, and kept running past eight while the answer was no
+        self.assertEqual(service.bodies("/end")[0]["code"], 76)
+
+    def test_service_that_lost_its_data_learns_about_the_job_again(self):
+        service = self.service(lambda path, body, earlier: (200, {"state": "run"}) if path != "/yield" else (404, {}) if earlier == 0 else (200, {"stop": True}))
+        self.stopped_after(4)
+        self.assertEqual([claim["running"] for claim in service.bodies("/claim")], [False, True])
         self.assertEqual(service.bodies("/end")[0]["code"], 76)
 
     def test_silent_service_does_not_keep_a_job_alive(self):

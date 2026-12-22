@@ -190,7 +190,13 @@ def provision(config, profile, default_model, refresh=False, agent_memory=None):
         register("PreToolUse", "common/heavy", shlex.quote(str(AI / "common/heavy")) + " --hook", 5, matcher="Bash|Monitor")
     else:
         # The limit is for work setups only; an earlier version registered it for every profile.
-        pre[:] = [group for group in pre if not any("common/heavy" in h.get("command", "") for h in group.get("hooks", []))]
+        for group in list(pre):
+            items = group.get("hooks", [])
+            others = [h for h in items if "common/heavy" not in h.get("command", "")]
+            if len(others) < len(items):
+                group["hooks"] = others
+                if not others:
+                    pre.remove(group)
     # Runs the repo script, not a snapshot, so script edits arrive with a pull.
     temp = "bash " + shlex.quote(str(AI / "common/session-temp.sh")) + " claude"
     # Async: the start hook prints nothing and its process launch is slow during Claude startup, so it must not delay the session.

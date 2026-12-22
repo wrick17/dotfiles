@@ -47,6 +47,9 @@ BACKGROUND = r"""(?<![&>|<\\])&(?![&>\d])"""
 FAN_OUT = r"""\bxargs(?=\s)[^;&|\n]*\s(?:-P|--max-procs)|""" + BACKGROUND + r"\s*done\b|" + BACKGROUND + r"[^&]*" + BACKGROUND + r"[^&]*[;\n&]\s*wait\b(?!\s*[-(=:])"
 HEAVY = re.compile(START + PREFIX + "(?x:" + TOOL + ")|" + FAN_OUT)
 
+# A lock file line. The folder has no colon and the program no space, so the raw commands an older version wrote never match.
+JOB = re.compile(r"pid \d+ since [\d:]+ in [^:]*: [^\s/]+")
+
 REASON = """Not run: this is a heavy job, and heavy jobs from all agents on this Mac share a machine-wide limit. Run the same command through {me}, best in the background:
 {me} --wait 60 --note 'why you need it' <<'HEAVY'
 <the command, unchanged>
@@ -122,14 +125,20 @@ def not_run(text):
     sys.exit(75)
 
 
+def slots():
+    """Why a job waits while the service does not answer."""
+    jobs = [text for n in range(SLOTS) if (LOCKS / str(n)).exists() and (text := (LOCKS / str(n)).read_text(errors="replace"))]
+    return f"No slot is free (load {os.getloadavg()[0]:.0f}, {os.cpu_count()} cores)." + "".join(
+        "\n  " + (job if JOB.fullmatch(job) and job.isprintable() else "a job without readable details") for job in jobs)
+
+
 def queue(reply):
-    """Why a job waits, from the service's last answer, or from the slots when it does not answer."""
-    if not reply:
-        jobs = [text for n in range(SLOTS) if (LOCKS / str(n)).exists() and (text := (LOCKS / str(n)).read_text())]
-        return f"No slot is free (load {os.getloadavg()[0]:.0f}, {os.cpu_count()} cores)." + "".join("\n  " + job for job in jobs)
+    """Why a job waits, from the service's answer. ValueError when the answer is malformed."""
+    if not all(isinstance(reply.get(key) or [], list) for key in ("running", "waiting")):
+        raise ValueError("running and waiting must be lists")
     soon = reply.get("next_free_s")
     return (f"{reply.get('why') or 'No room yet'}. Ahead of it: {reply.get('ahead', 0)}."
-            + (f" Next running job should end in about {max(1, round(soon / 60))}m." if isinstance(soon, (int, float)) else "")
+            + (f" Next running job should end in about {max(1, round(soon / 60))}m." if isinstance(soon, (int, float)) and 0 <= soon < 1e9 else "")
             + "".join(f"\n  {title}:" + "".join(f"\n    {job}" for job in reply[key])
                       for title, key in (("Running", "running"), ("Waiting ahead of it", "waiting")) if reply.get(key)))
 
@@ -139,7 +148,7 @@ def wait_for_turn(claim, minutes):
     deadline = time.monotonic() + minutes * 60
     failures, first, told = 0, True, False
     while True:
-        reply = None  # the service's answer, when it said to wait
+        reply = None  # why the service said to wait, when it did
         try:
             status, answer = ask("/claim", claim, min(2, max(0.5, deadline - time.monotonic())))
             if status == 400:
@@ -155,7 +164,7 @@ def wait_for_turn(claim, minutes):
                 not_run("It was cancelled while it waited. Find out why before you run it again.")
             if state != "wait":
                 raise ValueError(f"unexpected answer {status}")
-            failures, reply = 0, answer
+            failures, reply = 0, queue(answer)
         except (OSError, ValueError) as error:
             failures += 3 if first and isinstance(error, ConnectionRefusedError) else 1
         first = False
@@ -165,10 +174,10 @@ def wait_for_turn(claim, minutes):
         left = deadline - time.monotonic()
         if left <= 0:
             place = " Your place is kept for 10 minutes if you do." if reply else ""
-            not_run(f"It waited {minutes:g}m for its turn. Run the same command again, best in the background with --wait 60.{place}\n{queue(reply)}")
+            not_run(f"It waited {minutes:g}m for its turn. Run the same command again, best in the background with --wait 60.{place}\n{reply or slots()}")
         if not told and (reply or failures >= 3):
             told = True
-            say(f"waiting up to {minutes:g}m for its turn. {queue(reply)}")
+            say(f"waiting up to {minutes:g}m for its turn. {reply or slots()}")
         time.sleep(min(POLL, left))
 
 
@@ -221,7 +230,8 @@ def run(args):
     if lock:
         lock.truncate(0)
         # The program's name only: a command can hold secrets.
-        lock.write(f"pid {os.getpid()} since {time.strftime('%H:%M:%S')} in {os.getcwd()}: {Path(argv[0]).name}")
+        line = f"pid {os.getpid()} since {time.strftime('%H:%M:%S')} in {os.getcwd()}: {Path(argv[0]).name}"
+        lock.write("".join(c if c.isprintable() else "?" for c in line))
         lock.flush()
     code = 127
     try:
@@ -263,6 +273,9 @@ def supervise(argv, claim, registered, second, stdin):
     while True:
         try:
             code = child.wait(timeout=POLL)
+            if code in (75, 76):
+                say(f"the command ran and itself exited {code}. This is exit 1, because 75 and 76 from heavy mean something else.")
+                code = 1
             return (code if code >= 0 else 128 - code), registered
         except subprocess.TimeoutExpired:
             pass
@@ -278,6 +291,8 @@ def supervise(argv, claim, registered, second, stdin):
         try:
             status, answer = ask("/yield", {"id": claim["id"]})
             verdict = answer.get("stop") if status == 200 else None
+            if status == 404:
+                registered = False  # the service lost its data; the next round registers the job again
         except (OSError, ValueError):
             verdict = None
         if verdict is True or (verdict is not False and strikes >= limit):

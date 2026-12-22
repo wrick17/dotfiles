@@ -148,6 +148,7 @@ class ProvisionTest(unittest.TestCase):
                 hooks["SessionEnd"] = [{"hooks": [legacy]}]
                 if config == personal:
                     hooks["PreToolUse"].append({"matcher": "Bash|Monitor", "hooks": [{"type": "command", "command": str(ai / "common/heavy") + " --hook", "timeout": 5}]})
+                    hooks["PreToolUse"].append({"matcher": "Bash", "hooks": [hooks["PreToolUse"][-1]["hooks"][0], unrelated]})
                     hooks["SessionEnd"].append({"matcher": "logout", "hooks": [legacy, unrelated]})
                     # An entry from before the flag existed gains it on the next run.
                     hooks["SessionStart"][0]["hooks"][0].pop("async")
@@ -160,6 +161,8 @@ class ProvisionTest(unittest.TestCase):
                 self.assertEqual([g for g in hooks["PreToolUse"] if "common/heavy" in g["hooks"][0]["command"]],
                                  [{"matcher": "Bash|Monitor", "hooks": [{"type": "command", "command": str(ai / "common/heavy") + " --hook", "timeout": 5}]}] if config == work else [])
                 self.assertIn("rtk hook claude", [h["command"] for g in hooks["PreToolUse"] for h in g["hooks"]])
+                if config == personal:
+                    self.assertEqual(hooks["PreToolUse"][1:], [{"matcher": "Bash", "hooks": [unrelated]}])
                 if config == personal:
                     self.assertEqual(hooks["SessionEnd"], [{"matcher": "logout", "hooks": [unrelated]}])
                 else:
