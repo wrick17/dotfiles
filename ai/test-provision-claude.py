@@ -156,6 +156,8 @@ class ProvisionTest(unittest.TestCase):
                 hooks = json.loads((config / "settings.json").read_text())["hooks"]
                 entries = [h for g in hooks["SessionStart"] for h in g["hooks"] if "session-temp.sh" in h["command"]]
                 self.assertEqual(entries, [{**legacy, "async": True}])
+                self.assertEqual([g for g in hooks["PreToolUse"] if "common/heavy" in g["hooks"][0]["command"]],
+                                 [{"matcher": "Bash|Monitor", "hooks": [{"type": "command", "command": str(ai / "common/heavy") + " --hook", "timeout": 5}]}])
                 if config == personal:
                     self.assertEqual(hooks["SessionEnd"], [{"matcher": "logout", "hooks": [unrelated]}])
                 else:

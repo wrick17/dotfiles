@@ -47,6 +47,16 @@ Apply [orchestration.md](orchestration.md) together with the rules below. Claude
 - Repeat successful checks only when subsequent changes or new evidence could invalidate them.
 - Complete the agreed scope. Report any remaining limitations explicitly; a working happy flow alone is not completion.
 
+## Machine load
+
+All agents on this machine share its CPU and memory, so your heavy jobs add to theirs.
+
+- Run every heavy job through `~/dotfiles/ai/common/heavy`: test runs, builds, type checks, benchmarks, stress or fuzz loops, and any script that starts many processes. It holds the job until a machine-wide slot is free; `heavy <<'EOF'` takes a whole shell script.
+- A hook refuses the common heavy commands that skip it. The hook cannot recognize every script, so wrap the ones it misses yourself.
+- Put related tests in one parallel run with at most half the CPU cores as workers. A stress test uses the same cap and a fixed number of rounds.
+- Size browser tab batches by load: 1-minute load below the core count and normal memory pressure.
+- Dispatching agents in parallel stays fine; their heavy jobs queue for the slots.
+
 ## Decisions and integration
 
 - Settle uncertain behavior with the smallest useful experiment. Each retry should test a changed hypothesis or use new evidence.

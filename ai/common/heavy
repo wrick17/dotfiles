@@ -1,0 +1,148 @@
+#!/usr/bin/env python3
+"""Machine-wide limit on heavy agent jobs (tests, builds, type checks, parallel fan-outs).
+
+  heavy bun test a.test.js          run one command
+  heavy 'a & b & wait'              run a shell script given as one argument
+  heavy <<'EOF' ... EOF             run a shell script from stdin, with no extra quoting
+  heavy --hook                      PreToolUse hook for Claude Code and Codex: refuse heavy commands that skip this wrapper
+
+All agents of this user share SLOTS slots. One job can always run; another starts only while the 1-minute load is
+below the core count. Nothing starts while macOS reports critical memory pressure, and a running job is stopped if that
+pressure lasts. Jobs run at low priority, so apps stay responsive. The wrapper passes on the command's exit code; 75
+means it stopped the job itself."""
+
+import fcntl
+import json
+import os
+from pathlib import Path
+import pwd
+import re
+import shlex
+import signal
+import subprocess
+import sys
+import time
+
+SLOTS = 2
+POLL = 2  # seconds
+# From the user database, not $HOME, which test commands often replace. AGENT_HEAVY_DIR exists only for tests.
+LOCKS = Path(os.environ.get("AGENT_HEAVY_DIR") or Path(pwd.getpwuid(os.getuid()).pw_dir) / ".cache/agent-heavy")
+
+# Where a command can begin, then the words that may come before its name.
+START = r"""(?:^|[;&({\n]|\|\||\b(?:do|then|else)\s|\bxargs\s[^;&|\n]*?\s|\s-\w*c\s+\\?['"])\s*"""
+PREFIX = r"""(?:(?:\w+=(?:"[^"\n]*"|'[^'\n]*'|[^\s;&|]*)|rtk(?:\s+proxy)?|(?:npx|bunx|node)(?:\s+-\S+)*|(?:pnpm|yarn|npm|bun)\s+(?:exec|x|run)|timeout\s+\S+|nice(?:\s+-n\s*\d+)?|(?:/usr/bin/)?time(?:\s+-\w+)*|env|exec|nohup|command)\s+)*"""
+TOOL = r"""(?:[^\s;&|'"]*/)?(?:
+    (?:bun|npm|pnpm|yarn|deno|cargo|go|swift|turbo|nx|make)\s+(?:-[^\s;&|]+\s+|run\s+)*(?:test|build|bench|check|clippy|typecheck|tsc|e2e|coverage)(?![\w./]*=)
+  | (?:vitest|jest|rstest|mocha|pytest|tsc|tsgo|webpack|xcodebuild|gradlew?)(?=[\s;&|)'"]|$)
+  | (?:playwright|storybook|rspack|rsbuild|vite|next|docker)\s+(?:test|build)\b
+  | python3?\s+-m\s+(?:pytest|unittest)\b
+)(?![^;&|\n]*\s--(?:version|help|watch)\b)"""
+# Parallel jobs of any program: xargs -P, a loop that starts background jobs, or two background jobs and a wait.
+BACKGROUND = r"""(?<![&>|<\\])&(?![&>\d])"""
+FAN_OUT = r"""\bxargs(?=\s)[^;&|\n]*\s(?:-P|--max-procs)|""" + BACKGROUND + r"\s*done\b|" + BACKGROUND + r"[^&]*" + BACKGROUND + r"[^&]*[;\n&]\s*wait\b(?!\s*[-(=:])"
+HEAVY = re.compile(START + PREFIX + "(?x:" + TOOL + ")|" + FAN_OUT)
+
+REASON = """Not run: this is a heavy job, and heavy jobs from all agents on this Mac share a machine-wide limit. Run the same command through {me}, which waits for a free slot:
+{me} <<'HEAVY'
+<the command, unchanged>
+HEAVY
+Waiting counts toward the tool timeout, so set a long timeout or run it in the background. Keep parallel workers inside the job to half the CPU cores or fewer, and run only the tests this change needs."""
+
+
+def hook():
+    command = json.load(sys.stdin)["tool_input"]["command"]
+    if "common/heavy" in command or not HEAVY.search(command):
+        return
+    print(json.dumps({"hookSpecificOutput": {
+        "hookEventName": "PreToolUse",
+        "permissionDecision": "deny",
+        "permissionDecisionReason": REASON.format(me=Path(__file__).resolve()),
+    }}))
+
+
+def memory_critical():
+    try:
+        out = subprocess.run(["sysctl", "-n", "kern.memorystatus_vm_pressure_level"], capture_output=True, text=True).stdout
+        return int(out) >= 4  # 1 normal, 2 warning, 4 critical
+    except (OSError, ValueError):
+        return False  # not macOS
+
+
+def claim():
+    """(slot, open lock file), or None when no slot may start a job now. The kernel frees the lock when this process ends."""
+    if memory_critical():
+        return None
+    for slot in range(SLOTS):
+        if slot and os.getloadavg()[0] >= os.cpu_count():
+            return None
+        lock = open(LOCKS / str(slot), "a+")
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            lock.close()
+            continue
+        return slot, lock
+    return None
+
+
+def run(args):
+    argv = args if len(args) > 1 else [os.environ.get("SHELL") or "/bin/sh", "-c", args[0] if args else sys.stdin.read()]
+    if os.environ.get("AGENT_HEAVY"):
+        os.execvp(argv[0], argv)  # already inside a slot; waiting for a second one could deadlock
+    LOCKS.mkdir(parents=True, exist_ok=True)
+    waiting = False
+    while not (claimed := claim()):
+        if not waiting:
+            waiting = True
+            jobs = "".join("\n  " + (LOCKS / str(n)).read_text() for n in range(SLOTS) if (LOCKS / str(n)).exists())
+            print(f"heavy: waiting for a slot (load {os.getloadavg()[0]:.0f}, {os.cpu_count()} cores). Latest jobs:{jobs}", file=sys.stderr, flush=True)
+        time.sleep(POLL)
+    slot, lock = claimed
+    lock.truncate(0)
+    lock.write(f"pid {os.getpid()} since {time.strftime('%H:%M:%S')} in {os.getcwd()}: {' '.join(shlex.join(argv).split())[:200]}")
+    lock.flush()
+
+    os.nice(10)
+    try:
+        # Its own session, so stopping the job reaches every process it started.
+        child = subprocess.Popen(argv, env={**os.environ, "AGENT_HEAVY": "1"}, start_new_session=True,
+                                 stdin=None if args else subprocess.DEVNULL)
+    except OSError as error:
+        print(f"heavy: {error}", file=sys.stderr)
+        return 127
+
+    def stop(sig):
+        try:
+            os.killpg(child.pid, sig)
+        except ProcessLookupError:
+            pass
+
+    for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+        signal.signal(sig, lambda number, _: stop(number))
+    strikes = 0
+    while True:
+        try:
+            code = child.wait(timeout=POLL)
+            return code if code >= 0 else 128 - code
+        except subprocess.TimeoutExpired:
+            strikes = strikes + 1 if memory_critical() else 0
+        # The second slot gives way first, which may be enough to keep the first job alive.
+        if strikes >= (8 if slot == 0 else 3):
+            print("heavy: stopped this job because the Mac is critically low on memory. Run it again with fewer parallel workers.", file=sys.stderr)
+            stop(signal.SIGTERM)
+            try:
+                child.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                pass
+            stop(signal.SIGKILL)
+            return 75
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--hook"]:
+        try:
+            hook()
+        except Exception:
+            pass  # a broken guard must never block every shell command
+    else:
+        sys.exit(run(sys.argv[1:]))

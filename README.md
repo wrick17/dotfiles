@@ -98,9 +98,11 @@ Claude Code reloads hooks from `settings.json` while it runs. Codex loads hooks 
 
 Both runtimes run `ai/common/session-temp.sh` only at `SessionStart`. The temp folder survives across turns of the same session. The `SessionStart` sweep removes a folder only when its owner process is gone and the folder has been idle for at least 7 days. Claude accounts call the script by its absolute path in this repo, so script edits arrive with a pull. The Codex entry uses `"$HOME/dotfiles/..."`, which the shell expands, so the repo must live at `~/dotfiles`.
 
+Both runtimes also run `ai/common/heavy --hook` before every shell command. It refuses common heavy commands (test runs, builds, type checks, and parallel fan-outs) unless they go through `ai/common/heavy`, which gives all agents of this user two shared slots. One job can always run; the second starts only while the 1-minute load is below the core count. Jobs run at low priority, none starts while macOS reports critical memory pressure, and a running job is stopped if that pressure lasts. The hook matches command text, so it is a guardrail: a script that starts many processes under an unknown name passes, and so does any command if the hook itself fails. It does not cover OpenCode, which only gets the written rule. Check it with `rtk proxy python3 ai/common/test-heavy.py`; the test uses sleeps and faked load.
+
 Claude Code accounts have independent user settings, skills, and hooks. Each account's `CLAUDE.md` imports the shared rules from `ai/<profile>/claude.md` directly, so rule edits in this repo apply to every account. After the first apply, edit each account's local settings and skills as needed.
 
-The provisioning helper points `CLAUDE.md` at the shared rules and removes rule snapshots left by older runs. It materializes skill symlinks, including nested symlinks, rewrites shared skill paths to account-local copies, and registers the session hooks: the work rules hook for work profiles, and the session temp hook for every profile. Reruns update those entries in place instead of adding copies. Existing settings and model choices are preserved; `--default-model` only seeds a missing choice. Changed files are backed up under `~/.local/state/claude-account-backups/` with private permissions. It leaves authentication, sessions, plugins, and caches alone. Reruns preserve account edits and do not relink skill snapshots to shared sources. Upstream skill updates require a deliberate edit to each account's local snapshot. Check the helper with `rtk proxy python3 ai/test-provision-claude.py`.
+The provisioning helper points `CLAUDE.md` at the shared rules and removes rule snapshots left by older runs. It materializes skill symlinks, including nested symlinks, rewrites shared skill paths to account-local copies, and registers the session hooks: the work rules hook for work profiles, and the session temp and heavy-job hooks for every profile. Reruns update those entries in place instead of adding copies. Existing settings and model choices are preserved; `--default-model` only seeds a missing choice. Changed files are backed up under `~/.local/state/claude-account-backups/` with private permissions. It leaves authentication, sessions, plugins, and caches alone. Reruns preserve account edits and do not relink skill snapshots to shared sources. Upstream skill updates require a deliberate edit to each account's local snapshot. Check the helper with `rtk proxy python3 ai/test-provision-claude.py`.
 
 After sourcing `~/.zshrc` in a fresh terminal:
 
@@ -141,6 +143,7 @@ ai/
   common/
     codex.hooks.json
     session-temp.sh
+    heavy          # machine-wide limit on heavy agent jobs
     global.md
     orchestration.md
     agents.md

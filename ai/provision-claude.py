@@ -171,14 +171,14 @@ def provision(config, profile, default_model, refresh=False, agent_memory=None):
     if not any(h.get("command") == "rtk hook claude" for group in pre for h in group.get("hooks", [])):
         pre.append({"matcher": "Bash", "hooks": [{"type": "command", "command": "rtk hook claude"}]})
 
-    def register(event, marker, command, timeout, **extra):
+    def register(event, marker, command, timeout, matcher=None, **extra):
         # Update an entry that mentions the script in place, so reruns never duplicate it.
         groups = hooks.setdefault(event, [])
         found = [item for group in groups for item in group.get("hooks", []) if marker in item.get("command", "")]
         for item in found:
             item.update(command=command, **extra)
         if not found:
-            groups.append({"hooks": [{"type": "command", "command": command, "timeout": timeout, **extra}]})
+            groups.append({**({"matcher": matcher} if matcher else {}), "hooks": [{"type": "command", "command": command, "timeout": timeout, **extra}]})
 
     if profile == "work":
         hook = config / "hooks/claude-session-rules.sh"
@@ -190,6 +190,8 @@ def provision(config, profile, default_model, refresh=False, agent_memory=None):
     temp = "bash " + shlex.quote(str(AI / "common/session-temp.sh")) + " claude"
     # Async: the start hook prints nothing and its process launch is slow during Claude startup, so it must not delay the session.
     register("SessionStart", "session-temp.sh", temp, 30, **{"async": True})
+    # Heavy jobs from all agents share one machine-wide limit.
+    register("PreToolUse", "common/heavy", shlex.quote(str(AI / "common/heavy")) + " --hook", 5, matcher="Bash|Monitor")
     if "SessionEnd" in hooks:
         kept = []
         for group in hooks["SessionEnd"]:
