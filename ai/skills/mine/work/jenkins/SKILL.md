@@ -30,7 +30,16 @@ description: Runs all Jenkins QA reads and approved build triggers through one p
 2. Read the parameter definitions and `nextBuildNumber` with `getJob`. Parameter names and allowed values differ between jobs. In `kernel-eureka-frontend` they are `tag` and `environment`.
 3. Call `triggerBuild` once with only those parameters. Jenkins fills in the defaults. The response is just `result: true`, with no build number.
 4. Read the build at `nextBuildNumber` with `getBuild`. Confirm that the cause names the user and that the branch or tag and environment are right. If it is missing, wait 15 seconds and check again, up to 4 times. If someone else started it, check the next number.
-5. Report the build link and `estimatedDuration`. To follow the build, check it once after that time instead of polling.
+5. Report the build link and `estimatedDuration`, then watch the build under the next section.
+
+## Watching a build you triggered
+
+Every build you trigger is watched until it finishes, without the user asking. The caller owns the watch, not the Jenkins agent.
+
+1. Schedule a check in the same thread for when `estimatedDuration` should end, counted from the build's start, then end the turn. In T3 Code, use `schedule_task` with a `once` schedule and `bindToCurrentThread: true`; elsewhere, use the runtime's own wake-up or timer. Put the job, build number, and link in the prompt.
+2. At each check, read the build once with `getBuild`. While `building` is true, schedule the next check 5 minutes later.
+3. The watch ends when `building` is false. Tell the user the `result` (such as `SUCCESS`, `FAILURE`, `UNSTABLE`, or `ABORTED`), the job, the branch or tag, the environment, how long it took, and the link. For any result but `SUCCESS`, also give the failed stage and the reason from the log.
+4. If a build runs past twice its `estimatedDuration`, tell the user once and keep watching. If the build cannot be read or a check cannot be scheduled, tell the user that the watch has stopped.
 
 ## Build logs
 
