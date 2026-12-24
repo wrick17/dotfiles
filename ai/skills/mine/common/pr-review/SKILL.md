@@ -1,6 +1,6 @@
 ---
 name: pr-review
-description: Reviews GitHub pull requests and posts the verdict on GitHub: request changes when a blocking finding exists, approve otherwise, with one plain-language comment per finding, then watches each PR and re-reviews every fix until it is green and approved. Use when the user gives one or more PR links or numbers to review, or runs /pr-review.
+description: "Reviews GitHub pull requests and posts the verdict on GitHub: request changes when a blocking finding exists, approve otherwise, with one plain-language comment per finding, then watches each PR and re-reviews every fix until it is green and approved. Use when the user gives one or more PR links or numbers to review, or runs /pr-review."
 ---
 
 # PR review

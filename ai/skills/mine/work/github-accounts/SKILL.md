@@ -1,6 +1,6 @@
 ---
 name: github-accounts
-description: Selects the GitHub account and tool for a repository. Use before any Git or GitHub operation that touches a remote: clone, fetch, pull, push, PRs, issues, or API calls.
+description: "Selects the GitHub account and tool for a repository. Use before any Git or GitHub operation that touches a remote: clone, fetch, pull, push, PRs, issues, or API calls."
 ---
 
 # GitHub accounts
