@@ -26,6 +26,8 @@ Pick the effort from the diff's size and risk, within the caps in the `delegatio
 - `medium`: routine changes.
 - `high`: security, migration, data-loss, or release risk, or a large cross-module change.
 
+When Opus is the reviewer, shift the result down as the `delegation` skill's Opus rule says.
+
 Never use `max` or `ultra` unless the user asks for it.
 
 ### Finding format
