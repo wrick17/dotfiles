@@ -83,7 +83,7 @@ Load the matching skill before the work it covers. These skills hold the full ru
 - `agent-memory`: at the start of any non-trivial task, on resume, and before any memory write or recall.
 - `task-journal`: at the start of any non-trivial task, on resume, and before delegation, handoff, compaction, or the final response.
 - `browser-work`: before opening, navigating, or inspecting any web page. All browser work uses the user's Helium browser.
-- `writing`: mandatory for every agent and sub-agent before writing, editing, or proposing anything posted or sent for the user, such as tickets, PRs, comments, chat messages, emails, docs, and status updates. Sonnet or Opus writes that text; a GPT model writes it only when both are unavailable.
+- `writing`: mandatory for every agent and sub-agent before writing, editing, or proposing anything posted or sent for the user, or a message for the user to send to teammates or anyone else, such as tickets, PRs, comments, chat messages, emails, docs, and status updates. Sonnet or Opus writes that text; a GPT model writes it only when both are unavailable.
 - `visual-reports`: before summarizing multi-part work, presenting plans, architecture, or multi-part findings, or creating an HTML report or Postplan.
 - `scoped-review`: before reviewing a change, briefing a reviewer, triaging or routing review findings, or acting on PR review comments. Review findings outside the agreed scope never change the code without the user's approval.
 - `pr-review`: when the user gives GitHub PRs to review; it posts the verdict and comments on GitHub.

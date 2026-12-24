@@ -1,0 +1,25 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Message to copy</title><style>
+/* Fallbacks apply when the file is opened outside T3 Code. */
+body{font-family:var(--font-sans,system-ui,sans-serif)}
+button{font:inherit;font-size:13px;padding:6px 14px;border:1px solid var(--border,#ccc);border-radius:var(--radius,8px);background:var(--secondary,#f3f3f3);color:var(--secondary-foreground,#222);cursor:pointer;margin:0 0 12px}
+#m{font-size:14px;line-height:1.5}#m code{font-family:var(--font-mono,ui-monospace,monospace);font-size:.9em}#m p{margin:0 0 10px}#m ul,#m ol{margin:0 0 10px;padding-left:22px}#m ul{list-style:disc}#m ol{list-style:decimal}
+</style></head><body>
+<button id="b" type="button" aria-live="polite">Copy formatted message</button>
+<div id="m">
+<!-- MESSAGE: p, strong, code, a, ul, ol, li only -->
+</div>
+<script>
+const m=document.getElementById('m'),b=document.getElementById('b');
+// Native copy would inline the theme's colours, so write the bare markup instead.
+document.addEventListener('copy',e=>{
+  const s=getSelection();
+  if(s.isCollapsed)return;
+  if(!m.contains(s.getRangeAt(0).commonAncestorContainer))s.selectAllChildren(m);
+  const d=document.createElement('div');
+  d.append(s.getRangeAt(0).cloneContents());
+  e.clipboardData.setData('text/html',d.innerHTML.trim());
+  e.clipboardData.setData('text/plain',s.toString().trim());
+  e.preventDefault();
+});
+b.onclick=()=>{getSelection().selectAllChildren(m);b.textContent=document.execCommand('copy')?'Copied':'Selected: press Cmd+C'};
+</script></body></html>

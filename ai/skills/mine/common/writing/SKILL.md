@@ -1,6 +1,6 @@
 ---
 name: writing
-description: Format and wording rules for anything an agent posts or sends for the user, where other people read it. This covers tickets, issues, PRs, and comments on GitHub, Jira, or any tracker; Slack or chat messages; emails; docs and pages in Notion or Google Docs; status, forecast, and release updates; review replies; and calendar or task notes. Use before writing, editing, or proposing any of them.
+description: Format and wording rules for anything other people read that an agent posts or sends for the user, or drafts for the user to send, such as a message for their team. This covers tickets, issues, PRs, and comments on GitHub, Jira, or any tracker; Slack or chat messages; emails; docs and pages in Notion or Google Docs; status, forecast, and release updates; review replies; and calendar or task notes. Use before writing, editing, or proposing any of them.
 ---
 
 # Writing
@@ -53,6 +53,14 @@ Anything you post for the user goes out in their name. Write for a reader who ha
 - **Email:** A subject that states the point. A one-line opener, then the same headline-and-bullets shape. Sign off as the user.
 - **Docs and pages (Notion, Google Docs):** Use the editor's native headings, lists, and tables.
 - **Anything else:** Use whatever native structure the surface offers. Plain text with line breaks beats one dense paragraph.
+
+## Messages the user sends themselves
+
+When the user asks for a message they will send, such as one for a teammate, always give it as copyable HTML, so it pastes with its bold, bullets, links, and code styling intact:
+
+1. Copy [copyable-message.html](copyable-message.html) to the session's temp folder and put the message in `#m` as plain semantic HTML. Its button copies the message as rich text.
+2. In T3 Code, check it with `html_preview`, then show it with `html_render`. Elsewhere, give the absolute path of the file so the user can open it in a browser.
+3. Keep the reply to what the message doesn't say. The rendered message is the only copy.
 
 ## Before posting
 
