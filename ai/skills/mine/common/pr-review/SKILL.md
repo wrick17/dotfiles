@@ -7,7 +7,7 @@ description: "Reviews GitHub pull requests and posts the verdict on GitHub: requ
 
 Reviews each PR under `scoped-review`, then posts one GitHub review per PR under the user's account. Running this skill authorizes the post: no draft or confirmation step comes before it.
 
-Load first: `scoped-review`, `writing`, `github-accounts` when it exists, and `delegation` when there is more than one PR.
+Load first: `scoped-review`, `writing`, `github-accounts` when it exists, and `delegation` when section 3 calls for sub-agents.
 
 **Rate limits.** When a `gh` call fails on a rate limit, check `gh api rate_limit --jq .resources.graphql`. `gh pr view` and `gh pr checks` run on GraphQL too; while it is low, read the PR with `gh api repos/<owner>/<repo>/pulls/<n> --jq '.head.sha, .mergeable_state'` and its checks with `gh api repos/<owner>/<repo>/commits/<sha>/check-runs`. Blame and review threads have no REST equivalent: wait for the `reset` time before those calls.
 
@@ -45,7 +45,12 @@ The review covers the code only. Never comment on the PR title, the description,
 
 ## 3. Review
 
-Run one reviewer per PR, in parallel under `delegation`. Brief each one under `scoped-review`: the scope and repo rules from step 2, the PR diff at the reviewed SHA, and the effort sized to the diff. The recipe is `/code-review <effort> <PR#>` in Claude Code and `ponytail-review` elsewhere.
+The total scope of the review decides who reviews: how much there is to read across all the PRs, and how complicated it is. The number of PRs alone does not decide it.
+
+- **Default:** review in the main thread, one PR after the other. When the recipe below would start its own sub-agents, do its checks yourself instead.
+- **Scope too big to review well in the main thread**, such as large diffs across several modules, or more PRs than it can read closely: use sub-agents under `delegation`, in parallel, only for the PRs that need them. Keep the rest in the main thread.
+
+"The reviewer" in this skill is whoever that is. Either way the review works from the `scoped-review` brief: the scope and repo rules from step 2, the PR diff at the reviewed SHA, and the effort sized to the diff. The recipe is `/code-review <effort> <PR#>` in Claude Code and `ponytail-review` elsewhere.
 
 Classify every returned finding under `scoped-review`, then map it to the review:
 
@@ -118,7 +123,7 @@ A re-review checks the work since your last review instead of starting over.
    query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){reviewThreads(first:100){nodes{id isResolved isOutdated path line comments(first:50){nodes{author{login} body}}}}}}}'
    ```
 
-3. **Brief the reviewer** with the new diff and each open thread with its replies, under the `scoped-review` re-review rules. For each open thread the reviewer answers one of:
+3. **Review**, choosing who reviews as in section 3, from the new diff and each open thread with its replies, under the `scoped-review` re-review rules. For each open thread the reviewer answers one of:
    - **Fixed**: the new code fixes the issue.
    - **Outdated**: the commented code was removed or rewritten, and the concern no longer applies to the new code. GitHub's `isOutdated` flag only means the line changed; the reviewer checks the new code first, because the issue can move with it.
    - **Addressed**: the author's reply settles it, such as an answer to a question, a reason to skip a suggestion, or a must-fix shown not to be a bug.
