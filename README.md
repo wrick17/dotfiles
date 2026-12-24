@@ -100,7 +100,7 @@ Both runtimes run `ai/common/session-temp.sh` only at `SessionStart`. The temp f
 
 [System Controller](https://github.com/wrick17/system-controller) is optional on each machine. It decides when heavy agent jobs may start, and its install creates `~/.local/bin/heavy`. This repo holds only the rule (Machine load in `ai/common/global.md`) and the hook registration, for every profile, and never installs it.
 
-- **Installed:** both runtimes run `heavy --hook` before every shell command. It refuses common heavy commands (test runs, builds, type checks, and parallel fan-outs) that skip `heavy`. OpenCode has no hook and only gets the written rule.
+- **Installed:** both runtimes run `heavy --hook` before every shell command. It refuses native app builds, workspace-wide builds, and several builds in one command that skip `heavy`. Single lints, tests, type checks, and builds pass. OpenCode has no hook and only gets the written rule.
 - **Not installed, or uninstalled:** the hook allows every command, and the rule tells agents to run jobs directly.
 
 To install or update it on a Mac with Apple silicon, run this command. It needs no clone and no Bun:
