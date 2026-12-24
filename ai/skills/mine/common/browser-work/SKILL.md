@@ -6,7 +6,7 @@ description: Rules for any browser work, done in the user's Helium browser (or C
 # Browser work
 
 - Do all browser work in the user's Helium browser through the `browse` MCP. This includes research, public pages, Postplan checks, and testing.
-- Use Chrome only when the user names it for the task. Do not use the T3 Code browser (`preview_*` tools), the cmux browser, or Computer Use for browser work.
+- Use Chrome only when the user names it for the task. Do not use the T3 Code browser (`preview_*` tools), the cmux browser, or Computer Use for browser work. The one exception is uploading PR visuals when `gh` cannot, under the `writing` skill's `pr-visuals.md`: that uses the T3 Code browser.
 - If Helium is unavailable, report the limitation or request the required user action. Do not fall back to another browser.
 
 ## The user's browser
