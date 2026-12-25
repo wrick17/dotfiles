@@ -9,7 +9,7 @@ Anything you post for the user goes out in their name. Write for a reader who ha
 
 ## Writer
 
-- Claude Sonnet or Claude Opus writes this text, at the latest version in the live catalog. Use Sonnet for routine posts such as comments, chat messages, emails, and status updates. Use Opus for long docs, reports, and Postplans.
+- Claude Sonnet or Claude Opus writes this text, at the latest version in the live catalog. Use Sonnet for all of it, long docs, reports, and Postplans included. Use Opus only when the user asks for it or a Sonnet draft misses the need after one round of corrections.
 - Any other model, including the main thread, Sol, or Terra, delegates the draft to a Sonnet or Opus writer under the `delegation` skill. Pass it the facts, the surface, and the audience. Then post the returned text verbatim.
 - If neither Sonnet nor Opus is available, such as when both have hit usage limits, a GPT model writes the text under this skill. Tell the user it did. Switch back to Claude once it is available again.
 - Commit messages are out of scope; their author writes them under `technical-writing`.

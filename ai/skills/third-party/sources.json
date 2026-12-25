@@ -42,7 +42,7 @@
     "handoff": {
       "repo": "mattpocock-skills",
       "path": "skills/productivity/handoff",
-      "base": "4ae2317ddb22b046e26455e4f9c9b3aaaf62212d"
+      "base": "688f28b1fffc493a91d0d92f4a41ec1a8a853194"
     },
     "how": {
       "repo": "cursor-plugins",
@@ -68,12 +68,12 @@
     "technical-writing": {
       "repo": "cursor-plugins",
       "path": "pstack/skills/technical-writing",
-      "base": "63912a91d52c43946f974f2aaf661334a6116a82"
+      "base": "3f7f415a493a0d5d42c8a178469f0146e8e7f6a1"
     },
     "unslop": {
       "repo": "cursor-plugins",
       "path": "pstack/skills/unslop",
-      "base": "63912a91d52c43946f974f2aaf661334a6116a82"
+      "base": "3f7f415a493a0d5d42c8a178469f0146e8e7f6a1"
     },
     "wait-what": {
       "repo": "mattpocock-skills",
@@ -94,7 +94,7 @@
   "plugins": {
     "ponytail": {
       "github": "DietrichGebert/ponytail",
-      "tag": "v5.3.3"
+      "tag": "v5.4.0"
     }
   }
 }

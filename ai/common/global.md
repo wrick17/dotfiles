@@ -25,7 +25,7 @@ Apply [orchestration.md](orchestration.md) together with the rules below. Claude
 
 ## Understand the work
 
-- Before implementing new features or ambiguous changes, use `mattpocock-skills:grill-me`. If unavailable in the skill catalog, read `~/skills/third-party/common/grill-me/SKILL.md`.
+- Before implementing new features or ambiguous changes, use `grill-me`. If unavailable in the skill catalog, read `~/skills/third-party/common/grill-me/SKILL.md`.
 - Use existing answers and inspect available evidence before asking questions. Interview only while material uncertainty remains.
 - Finish requirements discovery with a clear outcome, constraints, scope, and observable completion criteria.
 - Proceed directly on clear fixes after tracing the affected flow and relevant callers.
@@ -53,25 +53,7 @@ Use all the CPU and memory you need to finish fast. Run lints, tests, builds, si
 
 The notice file `~/.local/state/benchmark-notice` exists while a benchmark is pending or running. It holds the benchmark thread's link, what it runs, and the expected end time. Heavy work means any command that uses real CPU: tests, builds, type checks, dev server starts, and browser or simulator work. Reading and editing files is not heavy.
 
-To run a benchmark:
-
-1. Create the notice file without overwriting an existing one (`set -C` in the shell). If one exists, that benchmark goes first: wait for its thread's done message, then try again.
-2. List the threads of this machine with `t3_thread_list` (`allProjects: true`, `includeSubagents: true`, statuses `preparing`, `queued`, `starting`, `running` and `waiting`, every page). Take each top-level thread, plus the top-level parent of each sub-agent, and leave out your own. Idle threads get no message, because a message wakes them.
-3. Send each one a `t3_thread_send` message with `mode: "auto"`: you need the full machine, what you will run, how long you expect it to take, your thread link, and that they must reply `clear`, or `busy until <time>` and then `clear`.
-4. Wait until every thread has replied `clear`. End your turn, and set a background `sleep` to wake you at the latest estimate, or after 5 minutes for a thread that has not replied. When it fires, read each thread that is still missing. Count it as clear once it and its sub-agents run nothing heavy; otherwise wait again.
-5. Update the end time in the notice file and run the benchmark. If it will run past the estimate, update the file and send the new estimate.
-6. When it finishes, fails, or is cancelled, delete the notice file and tell the same threads that you are done and they can continue.
-
-When another thread announces a benchmark:
-
-1. Start no new heavy work, and pass the pause on to your sub-agents. Let heavy work that already runs finish.
-2. Reply `clear` when neither you nor your sub-agents run heavy work. Until then, reply `busy until <time>`, and send `clear` as soon as it ends.
-3. Continue with work that is not heavy. If none is left, end your turn; the done message wakes you. Set a background `sleep` for the estimated end in case it never comes.
-4. Resume heavy work, and tell your sub-agents, on the done message. If the estimate passes without one, read the benchmark thread: keep waiting while it still runs, and resume if it has stopped.
-
-Before you start heavy work, check for the notice file and pause as above while it exists. If its end time has passed and its thread has stopped, delete the file and continue.
-
-A sub-agent that needs a benchmark asks its parent, and the top-level thread follows these steps. Outside T3 Code, use only the notice file.
+Before you start heavy work, check for the notice file. While it exists, or when another thread announces a benchmark, start no new heavy work and load the `performance-benchmark` skill, which holds the steps for running a benchmark and for pausing.
 
 ## Decisions and integration
 
@@ -92,6 +74,7 @@ Load the matching skill before the work it covers. These skills hold the full ru
 - `task-journal`: at the start of any non-trivial task, on resume, and before delegation, handoff, compaction, or the final response.
 - `browser-work`: before opening, navigating, or inspecting any web page. All browser work uses the user's Helium browser.
 - `writing`: mandatory for every agent and sub-agent before writing, editing, or proposing anything posted or sent for the user, or a message for the user to send to teammates or anyone else, such as tickets, PRs, comments, chat messages, emails, docs, and status updates. Sonnet or Opus writes that text; a GPT model writes it only when both are unavailable. Its `pr-visuals.md` covers the screenshots, recordings, and diagrams that every PR carries where they help review; read it before starting a change that will end in a PR.
+- `performance-benchmark`: before running a performance benchmark, when another thread announces one, or when `~/.local/state/benchmark-notice` exists before heavy work.
 - `visual-reports`: before summarizing multi-part work, presenting plans, architecture, or multi-part findings, or creating an HTML report or Postplan.
 - `scoped-review`: before reviewing a change, briefing a reviewer, triaging or routing review findings, or acting on PR review comments. Review findings outside the agreed scope never change the code without the user's approval.
 - `pr-review`: when the user gives GitHub PRs to review; it posts the verdict and comments on GitHub.

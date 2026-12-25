@@ -14,8 +14,8 @@
 
 ## Agent Memory
 
-- Pass `profile: "work"` on every Agent Memory call that has no `memory_id`, including quick lookups.
-- A recall whose `read_set` lacks `work` has not searched work memory; do not report "nothing found" from it.
+- Pick the profile under the `agent-memory` skill: `work` for Sequoia repos and for work tasks outside any repo, `personal` for every other repo, such as dotfiles. Pass it on every call that has no `memory_id`, including quick lookups.
+- On a work task, a recall whose `read_set` lacks `work` has not searched work memory; do not report "nothing found" from it.
 
 ## Box
 
