@@ -190,23 +190,25 @@ def provision(config, profile, default_model, refresh=False, agent_memory=None):
     temp = "bash " + shlex.quote(str(AI / "common/session-temp.sh")) + " claude"
     # Async: the start hook prints nothing and its process launch is slow during Claude startup, so it must not delay the session.
     register("SessionStart", "session-temp.sh", temp, 30, **{"async": True})
-    # heavy limits heavy jobs machine-wide. It comes with System Controller, which is optional; without it the hook does nothing.
-    # The marker also matches the entry from when heavy lived in this repo.
-    register("PreToolUse", "/heavy", '[ ! -x "$HOME/.local/bin/heavy" ] || exec "$HOME/.local/bin/heavy" --hook', 5, matcher="Bash|Monitor")
-    if "SessionEnd" in hooks:
+
+    def unregister(event, marker):
         kept = []
-        for group in hooks["SessionEnd"]:
+        for group in hooks.get(event, []):
             items = group.get("hooks", [])
-            others = [h for h in items if "session-temp.sh" not in h.get("command", "")]
+            others = [h for h in items if marker not in h.get("command", "")]
             if len(others) < len(items):
                 if not others:
                     continue
                 group = {**group, "hooks": others}
             kept.append(group)
         if kept:
-            hooks["SessionEnd"] = kept
+            hooks[event] = kept
         else:
-            del hooks["SessionEnd"]
+            hooks.pop(event, None)
+
+    unregister("SessionEnd", "session-temp.sh")
+    # System Controller is gone; drop the hook that older runs registered.
+    unregister("PreToolUse", "/heavy")
     if agent_memory:
         # Replace every agent-memory entry, so a changed event set or an old hand-written command never lingers.
         node, wanted = agent_memory

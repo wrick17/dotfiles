@@ -140,15 +140,14 @@ class ProvisionTest(unittest.TestCase):
             command = "bash " + str(ai / "common/session-temp.sh") + " claude"
             legacy = {"type": "command", "command": command, "timeout": 30}
             unrelated = {"type": "command", "command": "echo unrelated", "timeout": 7}
-            heavy = json.loads((Path(__file__).parent / "common/codex.hooks.json").read_text())["hooks"]["PreToolUse"][0]["hooks"][0]
+            heavy = {"type": "command", "command": '[ ! -x "$HOME/.local/bin/heavy" ] || exec "$HOME/.local/bin/heavy" --hook', "timeout": 5}
             for config in (work, personal):
                 settings_path = config / "settings.json"
                 settings = json.loads(settings_path.read_text())
                 hooks = settings["hooks"]
                 self.assertNotIn("SessionEnd", hooks)
                 hooks["SessionEnd"] = [{"hooks": [legacy]}]
-                # An entry from when heavy lived in this repo moves to the new command.
-                hooks["PreToolUse"][1]["hooks"][0]["command"] = str(ai / "common/heavy") + " --hook"
+                hooks["PreToolUse"].append({"matcher": "Bash|Monitor", "hooks": [heavy]})
                 if config == personal:
                     hooks["SessionEnd"].append({"matcher": "logout", "hooks": [legacy, unrelated]})
                     # An entry from before the flag existed gains it on the next run.
@@ -159,8 +158,7 @@ class ProvisionTest(unittest.TestCase):
                 hooks = json.loads((config / "settings.json").read_text())["hooks"]
                 entries = [h for g in hooks["SessionStart"] for h in g["hooks"] if "session-temp.sh" in h["command"]]
                 self.assertEqual(entries, [{**legacy, "async": True}])
-                self.assertEqual([g for g in hooks["PreToolUse"] if "/heavy" in g["hooks"][0]["command"]],
-                                 [{"matcher": "Bash|Monitor", "hooks": [heavy]}])  # the same command as in Codex
+                self.assertEqual(hooks["PreToolUse"], [{"matcher": "Bash", "hooks": [{"type": "command", "command": "rtk hook claude"}]}])
                 if config == personal:
                     self.assertEqual(hooks["SessionEnd"], [{"matcher": "logout", "hooks": [unrelated]}])
                 else:
@@ -181,21 +179,6 @@ class ProvisionTest(unittest.TestCase):
             self.assertEqual(run("--account", str(personal), "personal", "opus"), 0)
             self.assertEqual((root / "config/ai-accounts").read_text().split(), [str(personal), "personal", "opus"])
 
-
-    def test_heavy_hook_acts_only_where_system_controller_is_installed(self):
-        command = json.loads((Path(__file__).parent / "common/codex.hooks.json").read_text())["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
-        with tempfile.TemporaryDirectory() as folder:
-            run = lambda: subprocess.run(["sh", "-c", command], env={**os.environ, "HOME": folder}, capture_output=True, text=True)
-            heavy = Path(folder) / ".local/bin/heavy"
-            heavy.parent.mkdir(parents=True)
-            for installed in (False, True, False):
-                if installed:
-                    heavy.write_text('#!/bin/sh\nprintf "%s|" "$@"\n')
-                    heavy.chmod(0o755)
-                else:
-                    heavy.unlink(missing_ok=True)
-                result = run()
-                self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "--hook|" if installed else "", ""))
 
     def test_agent_memory_hooks_replace_legacy_and_keep_foreign(self):
         with tempfile.TemporaryDirectory() as folder:

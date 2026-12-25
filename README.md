@@ -98,22 +98,9 @@ Claude Code reloads hooks from `settings.json` while it runs. Codex loads hooks 
 
 Both runtimes run `ai/common/session-temp.sh` only at `SessionStart`. The temp folder survives across turns of the same session. The `SessionStart` sweep removes a folder only when its owner process is gone and the folder has been idle for at least 7 days. Claude accounts call the script by its absolute path in this repo, so script edits arrive with a pull. The Codex entry uses `"$HOME/dotfiles/..."`, which the shell expands, so the repo must live at `~/dotfiles`.
 
-[System Controller](https://github.com/wrick17/system-controller) is optional on each machine. It decides when heavy agent jobs may start, and its install creates `~/.local/bin/heavy`. This repo holds only the rule (Machine load in `ai/common/global.md`) and the hook registration, for every profile, and never installs it.
-
-- **Installed:** both runtimes run `heavy --hook` before every shell command. It refuses native app builds, workspace-wide builds, and several builds in one command that skip `heavy`. Single lints, tests, type checks, and builds pass. OpenCode has no hook and only gets the written rule.
-- **Not installed, or uninstalled:** the hook allows every command, and the rule tells agents to run jobs directly.
-
-To install or update it on a Mac with Apple silicon, run this command. It needs no clone and no Bun:
-
-```sh
-curl -fsSL https://github.com/wrick17/system-controller/releases/latest/download/install.sh | sh
-```
-
-To remove it, run `system-controller uninstall`, which keeps its data. For the reserve options and usage, see the [System Controller README](https://github.com/wrick17/system-controller#readme). To give agents its tools, add the `system_controller` MCP server as shown later in this README.
-
 Claude Code accounts have independent user settings, skills, and hooks. Each account's `CLAUDE.md` imports the shared rules from `ai/<profile>/claude.md` directly, so rule edits in this repo apply to every account. After the first apply, edit each account's local settings and skills as needed.
 
-The provisioning helper points `CLAUDE.md` at the shared rules and removes rule snapshots left by older runs. It materializes skill symlinks, including nested symlinks, rewrites shared skill paths to account-local copies, and registers the session hooks: the work rules hook for work profiles, and the session temp and heavy-job hooks for every profile. Reruns update those entries in place instead of adding copies. Existing settings and model choices are preserved; `--default-model` only seeds a missing choice. Changed files are backed up under `~/.local/state/claude-account-backups/` with private permissions. It leaves authentication, sessions, plugins, and caches alone. Reruns preserve account edits and do not relink skill snapshots to shared sources. Upstream skill updates require a deliberate edit to each account's local snapshot. Check the helper with `rtk proxy python3 ai/test-provision-claude.py`.
+The provisioning helper points `CLAUDE.md` at the shared rules and removes rule snapshots left by older runs. It materializes skill symlinks, including nested symlinks, rewrites shared skill paths to account-local copies, and registers the session hooks: the work rules hook for work profiles, and the session temp hook for every profile. Reruns update those entries in place instead of adding copies. Existing settings and model choices are preserved; `--default-model` only seeds a missing choice. Changed files are backed up under `~/.local/state/claude-account-backups/` with private permissions. It leaves authentication, sessions, plugins, and caches alone. Reruns preserve account edits and do not relink skill snapshots to shared sources. Upstream skill updates require a deliberate edit to each account's local snapshot. Check the helper with `rtk proxy python3 ai/test-provision-claude.py`.
 
 After sourcing `~/.zshrc` in a fresh terminal:
 
@@ -273,15 +260,6 @@ claude mcp login agent_notify   # or /mcp inside that account
 codex mcp add agent_notify --url https://notify.wrick17.com/mcp
 codex mcp login agent_notify
 ```
-
-On a machine where you installed System Controller, add its server too. It needs no sign-in:
-
-```sh
-CLAUDE_CONFIG_DIR="$HOME/.claude" claude mcp add --scope user --transport http system_controller http://127.0.0.1:47114/mcp   # repeat for each account directory
-codex mcp add system_controller --url http://127.0.0.1:47114/mcp
-```
-
-After `system-controller uninstall`, run `claude mcp remove --scope user system_controller` for each account directory and `codex mcp remove system_controller`.
 
 The `browse` server drives the user's Helium or Chrome through the browse extension. Install it once per machine, then pair the extension in each browser:
 
