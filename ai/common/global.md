@@ -75,7 +75,7 @@ Load the matching skill before the work it covers. These skills hold the full ru
 - `browser-work`: before opening, navigating, or inspecting any web page. All browser work uses the user's Helium browser.
 - `writing`: mandatory for every agent and sub-agent before writing, editing, or proposing anything posted or sent for the user, or a message for the user to send to teammates or anyone else, such as tickets, PRs, comments, chat messages, emails, docs, and status updates. Sonnet or Opus writes that text; a GPT model writes it only when both are unavailable. Its `pr-visuals.md` covers the screenshots, recordings, and diagrams that every PR carries where they help review; read it before starting a change that will end in a PR.
 - `performance-benchmark`: before running a performance benchmark, when another thread announces one, or when `~/.local/state/benchmark-notice` exists before heavy work.
-- `ui-design`: before designing, building, restyling, or reviewing the UI of a website or app.
+- `ui-design`: before designing, building, restyling, or reviewing the UI of a website or app, and together with `visual-reports` for every rendered visual.
 - `visual-reports`: before summarizing multi-part work, presenting plans, architecture, or multi-part findings, or creating an HTML report or Postplan.
 - `scoped-review`: before reviewing a change, briefing a reviewer, triaging or routing review findings, or acting on PR review comments. Review findings outside the agreed scope never change the code without the user's approval.
 - `pr-review`: when the user gives GitHub PRs to review; it posts the verdict and comments on GitHub.

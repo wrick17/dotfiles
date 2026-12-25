@@ -5,11 +5,13 @@ description: Rules for rendered visuals, diagrams, HTML reports, and Postplan up
 
 # Visual reports
 
+Load the `ui-design` skill and apply it to every visual here. This skill decides structure, page width, palette, and themes; `ui-design` decides the rest of the look.
+
 ## Rendered visuals
 
 - Use rendered visuals (`html_render`) when the output is complex or carries a lot of information, such as summaries of multi-part work, plans, architecture, and multi-part findings. Use text, Markdown tables, and short lists for simpler output and routine updates.
 - When a visual is useful, use the visualization tools exposed by the live `t3-code` MCP catalog. With the current tools, build self-contained HTML, check it with `html_preview`, and present it inline with `html_render` before the final reply. Rendered HTML must fit its container width with no horizontal scrolling; wrap long text and code, and stack or reflow wide tables and diagrams.
-- Use diagrams to explain relationships, structure, and flows, and charts to show data, comparisons, and trends. Choose the simplest format that makes the information easy to understand and visualize; use tables or interactive explanations when they fit better. Give every visual report, inline visual, and Postplan a clean, simple, polished design suited to its content: generous whitespace, few colors, clear labels, readable typography, balanced spacing, and accessible contrast. Cut decoration and any element that does not help the reader. Make the visual carry the information; keep accompanying prose brief and add only what the visual does not already say. Follow the Diagrams rules when applicable.
+- Use diagrams to explain relationships, structure, and flows, and charts to show data, comparisons, and trends. Choose the simplest format that makes the information easy to understand and visualize; use tables or interactive explanations when they fit better. Make the visual carry the information; keep accompanying prose brief and add only what the visual does not already say. Follow the Diagrams rules when applicable.
 - If the visualization tools are unavailable, state the limitation and provide the information in the clearest available format. Honor any format explicitly requested by the user.
 
 ## Diagrams
@@ -37,7 +39,7 @@ description: Rules for rendered visuals, diagrams, HTML reports, and Postplan up
 ### Layout, color, and code
 
 - Constrain the content of every HTML report and Postplan to a max-width of 1400px, centered in the page. Prose, lists, and callouts span the same full content width as tables and diagrams.
-- Use one small semantic palette, defined as CSS variables in both themes: green for outcomes and safe paths, amber for risks and fallbacks, blue for decisions. Mark Takeaway, Key decision, and Risk with left-border callouts in those colors. Color only one or two key facts per section. Keep evidence tags (Observed, Inference, Assumption) small and muted.
+- Use one small semantic palette, defined as CSS variables in both themes: green for outcomes and safe paths, amber for risks and fallbacks, blue for decisions. Mark Takeaway, Key decision, and Risk with callouts that have a plain, even edge and a text label in those colors. Color only one or two key facts per section. Keep evidence tags (Observed, Inference, Assumption) small and muted.
 - Show code as diagram pseudo-code in place of large code blocks: box diagrams for data shapes, flowcharts for decisions, step diagrams for processes, and color-coded tables. Any code that remains is short pseudo code of about 6 to 10 lines, highlighted for its language and readable in the rendered page; specify the language on Markdown code fences.
 - Make every HTML report and Postplan follow the system light/dark theme automatically. Declare `<meta name="color-scheme" content="light dark">`, define colors as CSS custom properties on `:root` for light mode, override them under `@media (prefers-color-scheme: dark)`, and give `body` an explicit background. Code highlighting, diagrams, and charts must switch with the theme without a reload; scripts that draw with theme colors read `matchMedia("(prefers-color-scheme: dark)")` and redraw on its `change` event. Never hard-code a single theme.
 - For every Postplan, load and apply `~/skills/third-party/common/technical-writing/SKILL.md` and `~/skills/third-party/common/unslop/SKILL.md`. Where they conflict with the audience rules above, such as on writing real paths, the audience rules win.
