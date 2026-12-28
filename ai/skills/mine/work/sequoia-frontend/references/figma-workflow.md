@@ -44,4 +44,4 @@ Verify at the Figma viewport first, then at a narrow and wider viewport:
 - keyboard navigation, accessible names, focus visibility, and dialog behavior;
 - dark/high-contrast/theme variants supported by the target product.
 
-Use the browser that the `browser-work` skill selects, which is the user's Helium browser. Reuse the task's tab and compare the rendered screenshot to Figma. Inspect computed styles with `getComputedStyle` for disagreements, through `browse.eval` inside `execute`, instead of compensating with unverified arbitrary values.
+Use the browser that the `browser-work` skill selects, which is the user's browser. Reuse the task's tab and compare the rendered screenshot to Figma. Inspect computed styles with `getComputedStyle` for disagreements instead of compensating with unverified arbitrary values.

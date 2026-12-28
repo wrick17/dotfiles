@@ -72,7 +72,7 @@ Load the matching skill before the work it covers. These skills hold the full ru
 - `delegation`: before delegating work, spawning or messaging a sub-agent, or choosing a model for a job.
 - `agent-memory`: at the start of any non-trivial task, on resume, and before any memory write or recall.
 - `task-journal`: at the start of any non-trivial task, on resume, and before delegation, handoff, compaction, or the final response.
-- `browser-work`: before opening, navigating, or inspecting any web page. All browser work uses the user's Helium browser.
+- `browser-work`: before opening, navigating, or inspecting any web page. All browser work uses the user's Ardia browser, in background tabs inside the "Agents" tab group of the window they have open, without taking focus from their current app or tab.
 - `writing`: mandatory for every agent and sub-agent before writing, editing, or proposing anything posted or sent for the user, or a message for the user to send to teammates or anyone else, such as tickets, PRs, comments, chat messages, emails, docs, and status updates. Sonnet or Opus writes that text; a GPT model writes it only when both are unavailable. Its `pr-visuals.md` covers the screenshots, recordings, and diagrams that every PR carries where they help review; read it before starting a change that will end in a PR.
 - `performance-benchmark`: before running a performance benchmark, when another thread announces one, or when `~/.local/state/benchmark-notice` exists before heavy work.
 - `ui-design`: before designing, building, restyling, or reviewing the UI of a website or app, and together with `visual-reports` for every rendered visual.

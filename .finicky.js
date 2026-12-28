@@ -30,7 +30,7 @@ const urls = [
 ];
 
 export default {
-	defaultBrowser: "Helium",
+	defaultBrowser: "Ardia",
 	options: {
 		checkForUpdates: false,
 		logRequests: false,
