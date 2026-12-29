@@ -180,6 +180,35 @@ class ProvisionTest(unittest.TestCase):
             self.assertEqual((root / "config/ai-accounts").read_text().split(), [str(personal), "personal", "opus"])
 
 
+    def test_ardia_hook_groups_only_agent_tabs_and_retries(self):
+        spec = importlib.util.spec_from_file_location("ardia_hook", Path(__file__).with_name("common") / "ardia-group-agent-tab.py")
+        hook = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(hook)
+        agents = {"id": "g-1", "name": "Agents", "window": "w-1", "profile": "default", "pinned": False, "tabs": []}
+
+        def writes(opened_by, groups):
+            calls, resets = [], [subprocess.CalledProcessError(2, "ardia")]
+
+            def ardia(*args):
+                if "list" in args:
+                    return json.dumps({"data": {"tabs": [{"appTabId": "tab-1", "openedBy": opened_by}]}})
+                if args == ("groups", "--json"):
+                    if resets:
+                        raise resets.pop()
+                    return json.dumps(groups)
+                calls.append(args)
+
+            env = {"ARDIA_TAB_ID": "tab-1", "ARDIA_WINDOW_ID": "w-1", "ARDIA_PROFILE": "default"}
+            with patch.object(hook, "ardia", ardia), patch.object(hook.time, "sleep"), patch.dict(os.environ, env):
+                hook.main()
+            return calls
+
+        self.assertEqual(writes("a-1", [agents]), [("tabs", "move", "tab-1", "--group", "g-1")])
+        self.assertEqual(writes("a-1", [{**agents, "tabs": ["tab-1"]}]), [])
+        self.assertEqual(writes("a-1", [{**agents, "window": "w-2"}]),
+                         [("groups", "create", "tab-1", "--name", "Agents", "--unpinned", "--collapsed")])
+        self.assertEqual(writes(None, [agents]), [])
+
     def test_agent_memory_hooks_replace_legacy_and_keep_foreign(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder).resolve()

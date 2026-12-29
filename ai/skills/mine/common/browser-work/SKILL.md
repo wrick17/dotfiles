@@ -23,10 +23,10 @@ description: Rules for any browser work, done in the user's Ardia browser, inclu
 
 ## Open an agent tab
 
-1. In `browser_repl`, call `openTab(url)` and keep the handle. Read the tab's `appTabId` (`tab-...`) from `listTabs()`.
-2. In the shell, run `ardia tabs move <appTabId> --group Agents`. If it reports that no such group exists, run `ardia groups create <appTabId> --name Agents --unpinned --collapsed`. If it reports that several share the name, pass one of the listed group ids.
+1. In `browser_repl`, call `openTab(url)` and keep the handle. An Ardia hook moves the tab into the "Agents" group within a few seconds. Never open agent tabs with `ardia tabs open`: Ardia does not mark those as an agent's, so the hook skips them.
+2. Read the tab's `appTabId` (`tab-...`) from `listTabs()`, then check in the shell that `ardia groups --json` lists it under "Agents".
+3. Only if it is missing, run `ardia tabs move <appTabId> --group Agents`, or `ardia groups create <appTabId> --name Agents --unpinned --collapsed` when no such group exists. If several groups share the name, pass one of their ids. Then tell the user that the hook is not working on this machine; `ai/apply` in the dotfiles repo reinstalls it.
 
-- `openTab` first, then move: `openTab` has no group option, and Ardia refuses `set viewport` on tabs opened with `ardia tabs open --group`.
 - Keep the group unpinned. Tabs in a pinned group go to sleep instead of closing.
 - Other agents share the group, so close only your own tabs, never the group. It disappears with its last tab.
 - A tab the user asked you to open for them is theirs: open it in the background with `ardia tabs open <url>`, outside the group, and leave it open.

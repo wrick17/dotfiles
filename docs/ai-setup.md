@@ -49,6 +49,7 @@
 - Installs or updates the [Agent Memory](agent-memory.md) client.
 - Runs `ai/provision-claude.py` for each account.
 - Links `~/.codex/hooks.json` to `ai/common/codex.hooks.json`. If you already have a different file, it warns you, and you merge the entries by hand.
+- Links the [Ardia hooks](browser.md) and starts Ardia's hook runner, if Ardia is installed.
 - Sets this repo's `core.hooksPath` to `ai/git-hooks`. It warns and changes nothing if you already use other hooks.
 - Exits non-zero if any step fails.
 

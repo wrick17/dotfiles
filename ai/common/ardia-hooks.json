@@ -1,0 +1,10 @@
+{
+  "hooks": [
+    {
+      "name": "agent-tabs-to-group",
+      "on": "tab.opened",
+      "run": ["~/dotfiles/ai/common/ardia-group-agent-tab.py"],
+      "timeout": 30
+    }
+  ]
+}

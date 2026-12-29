@@ -11,7 +11,8 @@ Finicky (`.finicky.js`) opens work sites in Island and every other link in [Ardi
 	```
 
 4. [Add the `ardia` MCP server](mcp-servers.md).
+5. Run `ai/apply`. It links `~/.config/ardia/hooks.json` to `ai/common/ardia-hooks.json` and starts Ardia's hook runner at login.
 
 ## How agents use the browser
 
-Agents work in background tabs in an "Agents" tab group, in the window you have open. They don't take focus, and they close their tabs when they finish. The full rules are in the [`browser-work` skill](../ai/skills/mine/common/browser-work/SKILL.md).
+Agents work in background tabs in an "Agents" tab group, in the window you have open. An Ardia hook, `ai/common/ardia-group-agent-tab.py`, moves each tab an agent opens into that group and leaves your own tabs alone. Its log is `~/Library/Logs/Ardia/hooks.log`. Agents don't take focus, and they close their tabs when they finish. The full rules are in the [`browser-work` skill](../ai/skills/mine/common/browser-work/SKILL.md).

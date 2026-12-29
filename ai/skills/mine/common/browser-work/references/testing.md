@@ -7,7 +7,7 @@ Each agent tests in its own background Ardia tabs. Follow [Drive Ardia](../SKILL
 - Work only in tabs you opened, including popups they open.
 - Restore any persona or experience you switched.
 - Stay signed in: logging out and typing credentials belong to the user.
-- For responsive and theme checks, use `browser_act` `set viewport <w> <h>` and `set media dark|light`. `set viewport` takes the tab off-screen and out of the Agents group. When done, close it instead of running `set viewport reset`, which reloads the page in a new tab outside the group.
+- For responsive and theme checks, use `browser_act` `set viewport <w> <h>` and `set media dark|light`. `set viewport` takes the tab off-screen and out of the Agents group. When done, close it instead of running `set viewport reset`, which reloads the page in a new tab.
 
 ## Proof screenshots
 

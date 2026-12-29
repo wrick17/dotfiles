@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Apply this repo's AI setup on this machine: install the Agent Memory client and register its hooks,
-provision every Claude account, link the Codex hooks, and sync Ponytail when its pin moved.
+provision every Claude account, link the Codex and Ardia hooks, and sync Ponytail when its pin moved.
 
 First run on a machine saves the account list:
   ai/apply --account ~/.claude work haiku --account ~/.plaude work opus
@@ -94,6 +94,25 @@ def link_codex_hooks():
         return f"Warning: {link} is not a link to {source}; merge that file's entries into it by hand"
     link.symlink_to(source)
     return f"Codex: linked {link}; restart Codex and approve the hooks in /hooks"
+
+
+def link_ardia_hooks():
+    """Link Ardia's hooks.json and keep its hook runner loaded, so agent tabs land in the "Agents" group."""
+    ardia = Path.home() / ".local/bin/ardia"
+    if not ardia.exists():
+        return "Ardia: not installed, hooks skipped"
+    link, source = Path.home() / ".config/ardia/hooks.json", AI / "common/ardia-hooks.json"
+    if not (link.is_symlink() and link.resolve() == source.resolve()):
+        if link.exists() or link.is_symlink():
+            return f"Warning: {link} is not a link to {source}; merge that file's entries into it by hand"
+        link.parent.mkdir(parents=True, exist_ok=True)
+        link.symlink_to(source)
+    if not subprocess.run(["launchctl", "print", f"gui/{os.getuid()}/dev.ardia.hooks"], capture_output=True).returncode:
+        return "Ardia: hooks linked and running"
+    result = subprocess.run([str(ardia), "hooks", "install"], capture_output=True, text=True)
+    if result.returncode:
+        return f"Warning: Ardia: ardia hooks install failed: {result.stderr.strip()}"
+    return f"Ardia: linked {link} and started the hook runner"
 
 
 def codex_home():
@@ -362,6 +381,7 @@ def main():
             failed.append(config)
 
     print(link_codex_hooks())
+    print(link_ardia_hooks())
 
     synced = True
     if hook:
