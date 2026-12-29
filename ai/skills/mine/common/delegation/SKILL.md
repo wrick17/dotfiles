@@ -11,6 +11,8 @@ Apply with the always-loaded orchestration core (`orchestration.md`), which sets
 
 Give each job to the cheapest role that can finish it well. Relative cost per token: Astra 2, Opus 1, Sol and Sonnet 1/2, Terra 1/4, Luna and Haiku 1/40. Within one provider, usage limits run out in about that proportion. Codex and Claude have separate limits, so check them under Provider limits before choosing a role.
 
+**Through 3 January 2027, inclusive, read every mention of Sol in these rules as the latest Astra, at the effort Sol would have had.** This overrides the Astra line under Roles that keeps it for named cases. Work already running on Sol finishes there. All other roles and the Provider limits rules stay, so Opus still covers while Codex is `tight` or `out`. From 4 January 2027 this paragraph no longer applies and Sol has its roles back; whoever notices may delete it.
+
 Use the latest version of each model unless the user or a task-specific rule says otherwise. Resolve identifiers from the live provider catalog instead of pinning versions.
 
 ### Roles
