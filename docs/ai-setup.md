@@ -14,8 +14,8 @@
 3. Run `ai/apply` with one `--account` per Claude account. Give the config directory, the profile (`work` or `personal`), and the default model.
 
 	```sh
-	# Work machine: both accounts use the work rules
-	~/dotfiles/ai/apply --account ~/.claude work haiku --account ~/.plaude work opus
+	# Work machine: the Enterprise account only
+	~/dotfiles/ai/apply --account ~/.claude work sonnet
 
 	# Personal machine
 	~/dotfiles/ai/apply --account ~/.claude personal opus
@@ -69,11 +69,12 @@ The git hooks run it when a pull changes `ai/`. A failure prints a warning and n
 - My skills are linked. Third-party skills are copied.
 - Session hooks are registered.
 - Your settings, model choice, sign-in, sessions, and plugins stay as they are. The default model applies only when none is set.
+- On the work profile, `ai/work/claude-settings.json` overrides the matching settings on every run, and `ai/work/agents/` is copied into the account. They keep work within its $200 monthly credit.
 - Changed files are backed up in `~/.local/state/claude-account-backups/`.
 
 ## How the rules load
 
-`ai/common/global.md` and `ai/common/orchestration.md` are always loaded, so keep them short. Put rules for one kind of task in a skill, and add a trigger line for it to `global.md`.
+`ai/common/global.md` and `ai/common/orchestration.md` are always loaded, except in work Claude Code sessions, where `ai/work/claude.md` replaces them. So keep them short. Put rules for one kind of task in a skill, and add a trigger line for it to `global.md`.
 
 | Runtime | Entry point |
 | --- | --- |

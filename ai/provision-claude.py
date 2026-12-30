@@ -186,6 +186,14 @@ def provision(config, profile, default_model, refresh=False, agent_memory=None):
         write(hook, localize((AI / "work/claude-session-rules.sh").read_text()))
         hook.chmod(0o755)
         register("SessionStart", "claude-session-rules.sh", "CLAUDE_CONFIG_DIR=" + shlex.quote(str(config)) + " bash " + shlex.quote(str(hook)), 10)
+        # The budget settings win over account edits on every run, so a saved /model opus does not outlive the next pull.
+        budget = AI / "work/claude-settings.json"
+        if budget.is_file():
+            wanted_settings = json.loads(budget.read_text())
+            settings.setdefault("env", {}).update(wanted_settings.pop("env", {}))
+            settings.update(wanted_settings)
+        for agent in sorted((AI / "work/agents").glob("*.md")):
+            write(config / "agents" / agent.name, agent.read_text())
     # Runs the repo script, not a snapshot, so script edits arrive with a pull.
     temp = "bash " + shlex.quote(str(AI / "common/session-temp.sh")) + " claude"
     # Async: the start hook prints nothing and its process launch is slow during Claude startup, so it must not delay the session.

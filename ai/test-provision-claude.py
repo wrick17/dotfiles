@@ -120,6 +120,9 @@ class ProvisionTest(unittest.TestCase):
                 (ai / "skills/mine" / scope).mkdir(parents=True)
                 (ai / scope).mkdir()
             (ai / "work/claude-session-rules.sh").write_text("#!/bin/bash\nexit 0\n")
+            (ai / "work/claude-settings.json").write_text('{"model": "sonnet", "env": {"SUB": "haiku"}}')
+            (ai / "work/agents").mkdir()
+            (ai / "work/agents/Explore.md").write_text("model: haiku\n")
             # A copy, not a link: provision-claude.py resolves its own path to find the fixture ai/ (no .git, so git config is untouched).
             shutil.copy(Path(__file__).with_name("provision-claude.py"), ai)
             work, personal = root / "work", root / "personal"
@@ -163,6 +166,16 @@ class ProvisionTest(unittest.TestCase):
                     self.assertEqual(hooks["SessionEnd"], [{"matcher": "logout", "hooks": [unrelated]}])
                 else:
                     self.assertNotIn("SessionEnd", hooks)
+            self.assertEqual((work / "agents/Explore.md").read_text(), "model: haiku\n")
+            self.assertFalse((personal / "agents").exists())
+            self.assertEqual(json.loads((personal / "settings.json").read_text())["model"], "opus")
+            settings = json.loads((work / "settings.json").read_text())
+            self.assertEqual((settings["model"], settings["env"]), ("sonnet", {"SUB": "haiku"}))
+            settings.update(model="opus", env={"SUB": "opus", "KEEP": "1"})
+            (work / "settings.json").write_text(json.dumps(settings))
+            self.assertEqual(run(), 0)
+            settings = json.loads((work / "settings.json").read_text())
+            self.assertEqual((settings["model"], settings["env"]), ("sonnet", {"SUB": "haiku", "KEEP": "1"}))
             rules = [h for g in json.loads((work / "settings.json").read_text())["hooks"]["SessionStart"] for h in g["hooks"]
                      if "claude-session-rules.sh" in h["command"]]
             self.assertEqual(len(rules), 1)
