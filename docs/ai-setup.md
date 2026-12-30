@@ -21,10 +21,22 @@
 	~/dotfiles/ai/apply --account ~/.claude personal opus
 	```
 
-4. Point Codex at the rules. Create `~/.codex/AGENTS.md` with the absolute path of the profile's `agents.md`:
+4. On a personal machine, point Codex at the rules. Create `~/.codex/AGENTS.md`:
 
 	```markdown
 	Read and follow [agents.md](/Users/<you>/dotfiles/ai/personal/agents.md) before starting any task. Resolve instruction links relative to each containing file, follow them recursively, and apply all imported rules. Stop and report a required file that cannot be read.
+	```
+
+	On the work machine, point OpenCode at the rules. Create `~/.config/opencode/AGENTS.md` with the same text and the path `/Users/<you>/dotfiles/ai/work/agents.md`. Without that file, OpenCode reads `~/.claude/CLAUDE.md` instead. Then merge this into `~/.config/opencode/opencode.jsonc`, with the model IDs your provider lists, because sub-agents otherwise inherit the main model:
+
+	```jsonc
+	{
+	  "model": "anthropic/claude-sonnet-5-6#medium",
+	  "agents": {
+	    "explore": { "model": "anthropic/claude-haiku-5-5" },
+	    "general": { "model": "anthropic/claude-haiku-5-5" },
+	  },
+	}
 	```
 
 5. Install Ponytail with `~/skills/sync-ponytail`.
@@ -74,13 +86,13 @@ The git hooks run it when a pull changes `ai/`. A failure prints a warning and n
 
 ## How the rules load
 
-`ai/common/global.md` and `ai/common/orchestration.md` are always loaded, except in work Claude Code sessions, where `ai/work/claude.md` replaces them. So keep them short. Put rules for one kind of task in a skill, and add a trigger line for it to `global.md`.
+`ai/common/global.md` and `ai/common/orchestration.md` are always loaded, except in work Claude Code and OpenCode sessions, where `ai/work/budget.md` replaces them. So keep them short. Put rules for one kind of task in a skill, and add a trigger line for it to `global.md`.
 
 | Runtime | Entry point |
 | --- | --- |
 | Claude Code | `ai/<profile>/claude.md` |
-| Codex | `ai/<profile>/agents.md` |
-| OpenCode (work) | `ai/work/opencode.md` |
+| Codex (personal) | `ai/personal/agents.md` |
+| OpenCode (work) | `ai/work/agents.md` |
 
 Restart agents after you change an entry point, a skill link, or a hook. Claude Code reloads hooks by itself. Codex does not.
 
