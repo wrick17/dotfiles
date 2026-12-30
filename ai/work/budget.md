@@ -49,7 +49,7 @@ Use Opus or Fable only when the user asks for it by name in the current task. Wh
 
 ## Connected tools
 
-Use Jira, Confluence, Figma, and Jenkins only when the user asks for that tool in the current task. A ticket ID or link in a message is a reference, not a request to open it. When you need something from one of them, ask the user to paste it or to approve the lookup. An approved lookup goes to one Haiku sub-agent under the matching skill.
+Use Jira, Confluence, Figma, and Jenkins only when the user asks for that tool in the current task. A ticket ID or link in a message is a reference, not a request to open it. When you need something from one of them, ask the user to paste it or to approve the lookup. An approved lookup follows the matching skill, and may run in the main thread. A sub-agent is optional, even where the skill or the Delegation rules require one; the skill's safeguards still apply.
 
 ## Memory
 
